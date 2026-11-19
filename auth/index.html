@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The link's key rides in the address: keep it out of search engines and out of the font request's Referer. -->
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- The vikavn.app page an email link opens in a browser (I-107, pick 1 C). iPhone: one Mở Vika, the code line on
+     sign-in, a quiet App Store link. Computer: no phone-only button; it says where the link works, the code way and
+     the App Store way. The page never signs anyone in: it calls nothing, so a mail scanner that opens it burns no key. -->
+<title>Mở Vika</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #F6EFE3; color: #1F1812;
+    font-family: 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-weight: 500; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 32px 20px 40px; }
+  @media (min-width: 768px) { .wrap { padding-top: 14vh; } }
+  .mark { font-weight: 800; font-size: 15px; letter-spacing: 4px; }
+  .mark::after { content: ''; display: block; width: 20px; height: 3px; margin-top: 7px; border-radius: 2px; background: #FFB403; }
+  .card { margin-top: 20px; background: #FBF7EE; border: 1px solid #E5DFD2; border-radius: 20px; padding: 28px 24px 24px; }
+  h1 { margin: 0; font-weight: 800; font-size: 22px; line-height: 1.35; letter-spacing: -0.02em; }
+  .sub { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: #6B655D; }
+  .btn { display: flex; align-items: center; justify-content: center; height: 52px; margin-top: 24px; border-radius: 999px;
+         background: #FFB403; color: #1F1812; font-weight: 800; font-size: 16px; text-decoration: none; }
+  .hint { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: #8A8378; text-align: center; }
+  .code { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #E5DFD2; font-size: 13px; line-height: 1.5; color: #6B655D; }
+  .code b { color: #1F1812; font-weight: 700; }
+  .store { margin: 20px 0 0; font-size: 13px; line-height: 1.5; color: #6B655D; text-align: center; }
+  .store a { color: #7F5E10; font-weight: 700; text-decoration: none; }
+  .store .after { display: block; margin-top: 4px; color: #8A8378; }
+  .steps { margin: 20px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #E5DFD2; font-size: 15px; line-height: 1.5; }
+  .steps li::before { content: counter(step); counter-increment: step; flex: none; width: 24px; height: 24px; margin-top: 1px;
+                      border-radius: 50%; background: #F6EFE3; border: 1px solid #E5DFD2; font-size: 12px; font-weight: 800;
+                      display: flex; align-items: center; justify-content: center; }
+  .steps.single li::before { display: none; }
+  .steps + .store { text-align: left; margin-top: 4px; padding-top: 14px; border-top: 1px solid #E5DFD2; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="mark">VIKA</div>
+
+  <!-- iPhone -->
+  <section class="card" id="phone" hidden>
+    <h1 id="title"></h1>
+    <p class="sub" id="sub"></p>
+    <a class="btn" id="open" href="#">Mở Vika</a>
+    <p class="hint">iPhone sẽ hỏi, bạn chọn Mở&nbsp;nhé.</p>
+    <p class="code" data-signin hidden><b>Không mở được?</b> Nhập mã 6&nbsp;số trong email vào Vika là&nbsp;xong.</p>
+  </section>
+  <p class="store" id="phone-store" hidden>Chưa có Vika? <a href="https://apps.apple.com/vn/app/id6768359920">Tải trên App&nbsp;Store</a>
+    <span class="after">Cài xong thì quay lại email này, bấm nút lần nữa&nbsp;nhé.</span></p>
+
+  <!-- Computer (and anything that is not an iPhone or iPad) -->
+  <section class="card" id="desk" hidden>
+    <h1>Mở email này trên iPhone&nbsp;nhé</h1>
+    <p class="sub">Link này chỉ chạy trong ứng dụng&nbsp;Vika.</p>
+    <ol class="steps">
+      <li><span>Trên iPhone có Vika, mở email này rồi bấm nút trong&nbsp;email.</span></li>
+      <li data-signin hidden><span>Hoặc mở Vika, nhập mã 6&nbsp;số trong&nbsp;email.</span></li>
+    </ol>
+    <p class="store">Chưa có Vika? <a href="https://apps.apple.com/vn/app/id6768359920">Xem Vika trên App&nbsp;Store</a></p>
+  </section>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const type = q.get('type') || '';
+  const kind = { magiclink: 'signin', email: 'signin', signup: 'signin', recovery: 'reset', email_change: 'change' }[type] || 'other';
+  // A no-break space ( ) glues the last two words, so no line ends on one word alone.
+  const COPY = {
+    signin: ['Mở Vika để đăng nhập', 'Bấm nút dưới là vào thẳng Vika.'],
+    reset:  ['Mở Vika để đổi mật khẩu', 'Bấm nút dưới là Vika mở ngay chỗ đổi mật khẩu.'],
+    change: ['Mở Vika để xác nhận email', 'Bấm nút dưới là Vika đổi email cho bạn.'],
+    other:  ['Mở Vika để tiếp tục', 'Bấm nút dưới là vào thẳng Vika.'],
+  }[kind];
+  // iPadOS Safari reports itself as a Mac, so a Mac with touch counts as an iPad.
+  const ua = navigator.userAgent;
+  const iOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  document.getElementById('phone').hidden = !iOS;
+  document.getElementById('phone-store').hidden = !iOS;
+  document.getElementById('desk').hidden = iOS;
+  document.querySelector('.steps').classList.toggle('single', kind !== 'signin');
+  document.querySelectorAll('[data-signin]').forEach(el => { el.hidden = kind !== 'signin'; });
+  document.getElementById('title').textContent = COPY[0];
+  document.getElementById('sub').textContent = COPY[1];
+  // Vika's private link type with the same key and kind (the path auth_service's login-callback uses).
+  document.getElementById('open').href = 'com.vikavn.app://login-callback?' +
+    new URLSearchParams({ token_hash: q.get('token_hash') || '', type });
+</script>
+</body>
+</html>
