@@ -65,6 +65,9 @@ export function postRows({ team, posts = [], observations = [], versions = [], c
   const underFive = (p) => Boolean(p.ct && appleRead && !storeOf.has(p.ct) && Date.parse(p.published_at) + 2 * 864e5 <= Date.parse(appleRead));
   const members = new Map(team.members.map((m) => [m.id, m]));
   const latest = latestReadings(observations, now);
+  // Where the link sat on the newest reading that names it (migration link_place, 2026-11-21): in_thread, separate
+  // or missing. Readings from before the migration name no place, and the post falls back to the link check.
+  const place = latestReadings(observations.filter((o) => o.link_place), now);
   const text = new Map();
   for (const v of versions) {
     const had = text.get(v.post_id);
@@ -85,6 +88,7 @@ export function postRows({ team, posts = [], observations = [], versions = [], c
         reposts: o?.reposts ?? null, quotes: o?.quotes ?? null, themes: (o?.reply_themes ?? []).filter((t) => t.kind !== 'seller'),
         op: v?.op || card?.op || '', r1: v?.r1 ?? card?.r1 ?? '', r2: v?.r2 ?? '', r2Views: linkViews.get(p.id)?.r2_views ?? null,
         dl: p.ct ? storeOf.get(p.ct)?.installs ?? null : null, dlUnder5: underFive(p), card, edited: edited.has(p.assignment_id), link: hasAppLink(v),
+        linkPlace: place.get(p.id)?.link_place ?? null,
         // Her own post: on a creative account, or with no card. The read stores a post made with a Tạo link cho bài mới
         // link as match_method 'ct' with no card, and one it could not place as 'creative'; both are hers, not a card's.
         creative: account.kind === 'creative' || p.card_id == null };
@@ -519,7 +523,20 @@ export function alerts({ rows, team, activity = { assignments: [], events: [], p
     const quiet = last ? Math.round((Date.parse(today) - Date.parse(last)) / DAY) : null;
     if (m && quiet != null && quiet >= 5) out.push({ kind: 'account', member: m, n: quiet, text: `@${a.handle} ${quiet} ngày chưa có bài.` });
   }
-  const order = { missing: 0, streak: 1, quiet: 2, account: 3 };
+  // A card post of the last 7 days whose link sits in a separate comment, or that has none (Nam, 2026-11-21). In a
+  // numbered part of the thread the link reaches 9 to 16 percent of viewers; in a separate comment about 0.5 percent.
+  for (const a of team.accounts.filter((x) => x.kind === 'card')) {
+    const m = team.members.find((x) => x.id === a.member_id);
+    const off = rows.filter((r) => r.account_id === a.id && !r.creative && Date.parse(today) - Date.parse(r.day) < 7 * DAY
+      && ['separate', 'missing'].includes(r.linkPlace));
+    if (!m || !off.length) continue;
+    const sep = off.filter((r) => r.linkPlace === 'separate').length;
+    const none = off.length - sep;
+    const what = [sep && `${sep} bài để link ở bình luận riêng`, none && `${none} bài không có link`].filter(Boolean).join(', ');
+    out.push({ kind: 'link', member: m, n: off.length,
+      text: `@${a.handle}: ${what} trong 7 ngày qua. Để link ở phần cuối thread (như 3/3) thì người xem thấy link nhiều hơn khoảng 20 lần.` });
+  }
+  const order = { missing: 0, link: 1, streak: 2, quiet: 3, account: 4 };
   return out.sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n);
 }
 

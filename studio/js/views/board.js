@@ -3,15 +3,15 @@
 // crowns, the leaderboard by XP and everyone's posts in Threads' layout) and Nội dung. Each member's days against her
 // plan, the old Hoạt động tab, sits in Kho bài since 2026-11-04 (Nam): mountTeamWeek draws it under her hero, for every
 // member. Cần lưu ý stays for managers. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
-import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261113a';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261113a';
+import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261121a';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261121a';
 import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, alerts, calendar, makeQuests, pendingWork, periodSeries,
-  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261113a';
-import { esc, icon, faceInner, toast } from '../ui.js?v=20261113a';
-import { FOCUS_KEY } from './targets.js?v=20261113a';
-import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261113a';
-import { setPillar } from '../data.js?v=20261113a';
-import { POOL_PILLAR_KEY } from './today.js?v=20261113a';
+  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261121a';
+import { esc, icon, faceInner, toast } from '../ui.js?v=20261121a';
+import { FOCUS_KEY } from './targets.js?v=20261121a';
+import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261121a';
+import { setPillar } from '../data.js?v=20261121a';
+import { POOL_PILLAR_KEY } from './today.js?v=20261121a';
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('vi-VN');
@@ -151,6 +151,11 @@ function tierTag(r) {
 // Whether the reading run found the download link in the post or her replies (Nam, 2026-11-05). A post not read yet
 // shows nothing.
 function linkFlag(r, tag = 'span') {
+  // Since migration link_place (2026-11-21) the reading names where the link sits; a link in a separate comment
+  // reaches about 20 times fewer viewers than one in the thread's last part.
+  if (r.linkPlace === 'separate') return `<${tag} class="tp-link no" title="Link nằm ở bình luận riêng, ngoài thread. Để link ở phần cuối thread (như 3/3) thì người xem thấy nhiều hơn khoảng 20 lần.">${icon('link')}Link ngoài thread</${tag}>`;
+  if (r.linkPlace === 'missing') return `<${tag} class="tp-link no" title="Lần đọc không thấy link tải app">${icon('link')}Không link</${tag}>`;
+  if (r.linkPlace === 'in_thread') return `<${tag} class="tp-link ok" title="Link tải app nằm trong thread">${icon('link')}Có link</${tag}>`;
   if (r.link == null) return '';
   return `<${tag} class="tp-link ${r.link ? 'ok' : 'no'}" title="${r.link ? 'Có link tải app trong bài hoặc bình luận' : 'Lần đọc không thấy link tải app'}">${icon('link')}${r.link ? 'Có link' : 'Không link'}</${tag}>`;
 }
@@ -782,7 +787,7 @@ function boardHtml(m, s) {
   </section>`;
 }
 
-const ALERT = { missing: 'Chưa thấy bài', target: 'Hôm qua thiếu bài', streak: 'Chuỗi sắp mất', quiet: 'Vắng', account: 'Tài khoản im ắng' };
+const ALERT = { missing: 'Chưa thấy bài', link: 'Link ngoài thread', target: 'Hôm qua thiếu bài', streak: 'Chuỗi sắp mất', quiet: 'Vắng', account: 'Tài khoản im ắng' };
 function alertsHtml(m) {
   // Managers only (Nam, 2026-11-04: the team week is for everyone, the reminders are for managers).
   if (!m.manager) return '';
@@ -790,7 +795,7 @@ function alertsHtml(m) {
   const missed = m.members.map((mem) => ({ mem, q: m.quests.day(mem.id, yesterday) })).filter((x) => x.q.status === 'missed')
     .map(({ mem, q }) => ({ kind: 'target', member: mem, text: `Thiếu ${[q.short.seeding && `${q.short.seeding} seeding`, q.short.creative && `${q.short.creative} sáng tạo`].filter(Boolean).join(' và ')}.` }));
   const list = [...alerts({ rows: m.rows, team: m.team, activity: m.activity, today: m.today, now: m.now }), ...missed];
-  const order = { missing: 0, target: 1, streak: 2, quiet: 3, account: 4 };
+  const order = { missing: 0, link: 1, target: 2, streak: 3, quiet: 4, account: 5 };
   list.sort((a, b) => order[a.kind] - order[b.kind]);
   return `<section class="bv-panel bv-alerts">
     <header><h2>Cần lưu ý</h2><small>Chỉ quản lý thấy</small></header>
