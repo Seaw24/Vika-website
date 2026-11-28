@@ -24,11 +24,10 @@ export function buildCt(accountCode, cardCode) {
 }
 
 // The counted link (Nam, 2026-11-24): vikavn.app/tai counts the tap, then opens the App Store with the same code.
-// On trial: only the account codes in TAP_LINK_CODES get it, until a post shows that the App Store still opens from
-// Threads' browser. Every reader of posted text finds either form by its "ct=".
+// Every account gets it since 2026-11-28 (Nam: "Yes, all accounts"). Posts made before keep the App Store link;
+// every reader of posted text finds either form by its "ct=".
 export const TAP_LINK_BASE = 'vikavn.app/tai?ct=';
-export const TAP_LINK_CODES = new Set(['nganneez']);
-export const appLink = (ct) => (TAP_LINK_CODES.has(String(ct).split('_')[0]) ? TAP_LINK_BASE : APP_LINK_BASE) + ct;
+export const appLink = (ct) => TAP_LINK_BASE + ct;
 export const hasLinkSlot = (template) => String(template ?? '').includes('{link}');
 export const fillTemplate = (template, link) => String(template ?? '').split('{link}').join(link);
 
