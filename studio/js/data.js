@@ -168,6 +168,9 @@ export async function loadAnalytics() {
       [key, await allRows(() => supabase.from(table).select('*').order(table === 'card_keywords' ? 'card_id' : 'id'))])));
     // The link reply's views (migration link_and_growth, 2026-11-09). Before the migration the page runs without them.
     out.links = await allRows(() => supabase.from('link_observations').select('post_id,captured_at,r2_views').order('id')).catch(() => []);
+    // Taps on the counted link vikavn.app/tai, one row per link code (migration link_tap_counts, 2026-11-27).
+    // Before the migration, or on an error, the page runs without them.
+    out.taps = await supabase.rpc('link_tap_counts').then(({ data, error }) => (error ? [] : data ?? []), () => []);
     return out;
   });
 }

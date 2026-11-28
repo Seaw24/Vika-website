@@ -49,9 +49,15 @@ function latestReadings(observations, now) {
 // reading run saves the post and her first two replies with every read, so a post never read has no answer (null).
 const APP_LINK = /apps\.apple\.com\/\S*id6768359920|[?&]ct=[a-z0-9_]+/i;
 export const hasAppLink = (v) => (v ? APP_LINK.test([v.op, v.r1, v.r2].filter(Boolean).join('\n')) : null);
+// The counted link (Nam, 2026-11-24): a post whose posted text carries vikavn.app/tai counts every tap.
+const TAP_LINK = /vikavn\.app\/tai\?ct=/i;
+const hasTapLink = (v) => Boolean(v && TAP_LINK.test([v.op, v.r1, v.r2].filter(Boolean).join('\n')));
 
 // Every post of a team member with its numbers, text, tier and XP. Posts of accounts outside the team (fixtures) drop.
-export function postRows({ team, posts = [], observations = [], versions = [], cards = [], events = [], installs = [], links = [] }, now = Date.now()) {
+export function postRows({ team, posts = [], observations = [], versions = [], cards = [], events = [], installs = [], links = [], taps = [] }, now = Date.now()) {
+  // Taps on the counted link, per link code (migration link_tap_counts, 2026-11-27). A post with the counted link and
+  // no tap row has 0 taps; a post with the App Store link has no tap count (null).
+  const tapsOf = new Map(taps.map((t) => [t.ct, t]));
   const accounts = new Map(team.accounts.map((a) => [a.id, a]));
   // The link reply's newest view count, and the newest App Store download count of each link code (Nam, 2026-11-09).
   // Apple lists a link code only from 5 downloads up, so a code it never listed has no count, not zero.
@@ -87,6 +93,7 @@ export function postRows({ team, posts = [], observations = [], versions = [], c
         views: o?.views ?? null, likes: o?.likes ?? null, replies: o?.other_replies ?? o?.replies ?? null,
         reposts: o?.reposts ?? null, quotes: o?.quotes ?? null, themes: (o?.reply_themes ?? []).filter((t) => t.kind !== 'seller'),
         op: v?.op || card?.op || '', r1: v?.r1 ?? card?.r1 ?? '', r2: v?.r2 ?? '', r2Views: linkViews.get(p.id)?.r2_views ?? null,
+        taps: p.ct && (tapsOf.has(p.ct) || hasTapLink(v)) ? Number(tapsOf.get(p.ct)?.taps ?? 0) : null,
         dl: p.ct ? storeOf.get(p.ct)?.installs ?? null : null, dlUnder5: underFive(p), card, edited: edited.has(p.assignment_id), link: hasAppLink(v),
         linkPlace: place.get(p.id)?.link_place ?? null,
         // Her own post: on a creative account, or with no card. The read stores a post made with a Tạo link cho bài mới

@@ -3,15 +3,15 @@
 // crowns, the leaderboard by XP and everyone's posts in Threads' layout) and Nội dung. Each member's days against her
 // plan, the old Hoạt động tab, sits in Kho bài since 2026-11-04 (Nam): mountTeamWeek draws it under her hero, for every
 // member. Cần lưu ý stays for managers. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
-import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261121a';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261121a';
+import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261127a';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261127a';
 import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, alerts, calendar, makeQuests, pendingWork, periodSeries,
-  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261121a';
-import { esc, icon, faceInner, toast } from '../ui.js?v=20261121a';
-import { FOCUS_KEY } from './targets.js?v=20261121a';
-import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261121a';
-import { setPillar } from '../data.js?v=20261121a';
-import { POOL_PILLAR_KEY } from './today.js?v=20261121a';
+  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261127a';
+import { esc, icon, faceInner, toast } from '../ui.js?v=20261127a';
+import { FOCUS_KEY } from './targets.js?v=20261127a';
+import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261127a';
+import { setPillar } from '../data.js?v=20261127a';
+import { POOL_PILLAR_KEY } from './today.js?v=20261127a';
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('vi-VN');
@@ -111,7 +111,7 @@ async function loadModel(ctx) {
   const members = ctx.team.members.filter((m) => !m.is_demo);
   const team = { members, accounts: ctx.team.accounts };
   const rows = postRows({ team, posts: data.posts, observations: data.observations, versions: data.versions, cards: data.cards, events: activity.events,
-    installs: data.installs, links: data.links }, now);
+    installs: data.installs, links: data.links, taps: data.taps }, now);
   const pending = pendingWork({ events: [...activity.events, ...links], posts: data.posts }, now);
   const quests = makeQuests({ rows, pending, targets, accounts: ctx.team.accounts, today });
   return { ctx, rows, members, team, activity, manager, now, today, quests, pool, cards: data.cards, first: rows[0]?.day ?? today,
@@ -175,7 +175,10 @@ function linkPill(m, r) {
   const seg = (name, v, title, cls = '') => `<span class="tf-s${cls}" title="${esc(title)}">${icon(name)}<b>${v}</b></span>`;
   const parts = [];
   if (r.r2Views != null) parts.push(seg('link', k(r.r2Views), `${n(r.r2Views)} lượt xem bình luận có link${r.views ? ` · bằng ${pctOf(r.r2Views, r.views)} lượt xem bài` : ''}`));
-  if (r.dl != null) parts.push(seg('download', k(r.dl), `${n(r.dl)} lượt tải qua link này (App Store, cộng dồn)${r.r2Views ? ` · ${pctOf(r.dl, r.r2Views)} lượt xem link` : ''}`, ' dl'));
+  // Taps on the counted link vikavn.app/tai (2026-11-27): every tap counts, with no floor of 5.
+  if (r.taps != null) parts.push(seg('tap', k(r.taps), `${n(r.taps)} lượt bấm link (một người bấm lại trong 30 phút tính 1 lần)${r.r2Views ? ` · bằng ${pctOf(r.taps, r.r2Views)} lượt xem link` : ''}`, ' tap'));
+  const dlRate = r.taps ? ` · bằng ${pctOf(r.dl, r.taps)} lượt bấm link` : r.r2Views ? ` · ${pctOf(r.dl, r.r2Views)} lượt xem link` : '';
+  if (r.dl != null) parts.push(seg('download', k(r.dl), `${n(r.dl)} lượt tải qua link này (App Store, cộng dồn)${dlRate}`, ' dl'));
   else if (r.dlUnder5) parts.push(seg('download', '&lt;5', 'Dưới 5 lượt tải: Apple chỉ hiện số của một link từ 5 lượt tải', ' dl hid'));
   if (!parts.length) return '';
   let sig = '';

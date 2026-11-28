@@ -1,4 +1,4 @@
-import { pillarTag } from './lib/pillars.js?v=20261121a';
+import { pillarTag } from './lib/pillars.js?v=20261127a';
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]);
 
@@ -125,6 +125,7 @@ const PATHS = {
   store: '<path d="M5.5 8h13l-1.1 11.2a1.5 1.5 0 0 1-1.5 1.3H8.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>',
   dumbbell: '<rect x="2.5" y="9.2" width="3" height="5.6" rx="1.2"/><rect x="5.5" y="6.5" width="3.2" height="11" rx="1.4"/><rect x="15.3" y="6.5" width="3.2" height="11" rx="1.4"/><rect x="18.5" y="9.2" width="3" height="5.6" rx="1.2"/><path d="M8.7 12h6.6"/>',
   download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+  tap: '<path d="M6 3.5 18.5 9.6l-5.4 1.6-1.6 5.4z"/><path d="M13.1 11.2 19.5 17.6"/>',
   upload: '<path d="M12 20V9M7 13.5l5-5 5 5M5 4h14"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
