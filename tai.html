@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Vika · Huấn luyện viên AI tại nhà</title>
+  <meta name="description" content="Vika dùng camera điện thoại để đếm rep, hướng dẫn chỉnh form bằng tiếng Việt và lên lộ trình tập tại nhà dành riêng cho bạn.">
+  <meta property="og:title" content="Vika · Huấn luyện viên AI tại nhà">
+  <meta property="og:description" content="Vika dùng camera điện thoại để đếm rep, hướng dẫn chỉnh form bằng tiếng Việt và lên lộ trình tập tại nhà dành riêng cho bạn.">
+  <meta property="og:image" content="https://vikavn.app/favicon.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon.png">
+  <noscript><meta http-equiv="refresh" content="0;url=https://apps.apple.com/app/id6768359920?pt=128883254"></noscript>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fffaf0; color: #1d1d1f; }
+    img { width: 84px; height: 84px; border-radius: 20px; }
+    p { margin: 0; color: #6b6b70; }
+    a { display: inline-block; padding: 14px 28px; border-radius: 999px; background: #1d1d1f; color: #fff;
+      font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <img src="/favicon.png" alt="Vika">
+  <p>Đang mở App Store…</p>
+  <a id="store" href="https://apps.apple.com/app/id6768359920?pt=128883254">Tải Vika</a>
+  <script>
+    // Counts one tap for the link code, then opens the App Store with the same code (vika-studio migration
+    // 20261124120000_link_taps). The button stays for a browser that blocks the automatic move.
+    (function () {
+      var m = /[?&]ct=([a-z0-9_]{3,40})(?:&|#|$)/.exec(location.search);
+      var ct = m ? m[1] : '';
+      var store = 'https://apps.apple.com/app/id6768359920?pt=128883254' + (ct ? '&ct=' + ct : '');
+      document.getElementById('store').href = store;
+      var gone = false;
+      function go() { if (gone) return; gone = true; location.replace(store); }
+      if (ct) {
+        try {
+          var visitor = null;
+          try {
+            visitor = localStorage.getItem('vika_visitor');
+            if (!visitor) {
+              visitor = (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 24);
+              localStorage.setItem('vika_visitor', visitor);
+            }
+          } catch (e) { visitor = null; }
+          var ua = navigator.userAgent || '';
+          var inApp = /Barcelona/i.test(ua) ? 'threads' : /Instagram/i.test(ua) ? 'instagram' : /FBAN|FBAV/i.test(ua) ? 'facebook' : 'other';
+          fetch('https://hhxlflvnotuedclthpfw.supabase.co/rest/v1/rpc/link_tap', {
+            method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_JcwHTP8hj-D7Cre6UxEG5Q_hLOuDwe_' },
+            body: JSON.stringify({ p_ct: ct, p_visitor: visitor, p_in_app: inApp })
+          }).then(go, go);
+        } catch (e) { go(); }
+        setTimeout(go, 800);
+      } else {
+        go();
+      }
+    })();
+  </script>
+</body>
+</html>
