@@ -2,10 +2,10 @@
 // 2026-11-03: "Monday could have a KPI of one seeding, one creative, but Tuesday can have like two seeding, one
 // creative"). Bảng vàng ticks a day she meets it. A new plan starts today; past days keep theirs. Đặt mục tiêu on
 // Bảng vàng and Đổi mục tiêu on a profile land here.
-import { isManager, loadTargets, setMemberTarget } from '../data.js?v=20261128a';
-import { planOn } from '../lib/board.js?v=20261128a';
-import { vnDate } from '../lib/week.js?v=20261128a';
-import { esc, toast, face } from '../ui.js?v=20261128a';
+import { isManager, loadTargets, setMemberTarget } from '../data.js?v=20261129a';
+import { planOn } from '../lib/board.js?v=20261129a';
+import { vnDate } from '../lib/week.js?v=20261129a';
+import { esc, toast, face } from '../ui.js?v=20261129a';
 
 export const FOCUS_KEY = 'studio.targets.focus';
 const MAX = 20;

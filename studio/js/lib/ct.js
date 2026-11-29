@@ -30,6 +30,10 @@ export const TAP_LINK_BASE = 'vikavn.app/tai?ct=';
 export const appLink = (ct) => TAP_LINK_BASE + ct;
 export const hasLinkSlot = (template) => String(template ?? '').includes('{link}');
 export const fillTemplate = (template, link) => String(template ?? '').split('{link}').join(link);
+// Bình luận 2 (Nam, 2026-11-29: "the dynamic one for R2"): the card's own R2 from the writer, with the counted link
+// alone on its last line. A card with no R2 of its own keeps the account's saved template.
+export const replyText = (cardR2, template, link) =>
+  String(cardR2 ?? '').trim() ? `${String(cardR2).trim()}\n${link}` : fillTemplate(template, link);
 
 export function mintCreativeCode(random = Math.random) {
   let code = 's';

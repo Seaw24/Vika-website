@@ -1,13 +1,13 @@
-import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince } from '../data.js?v=20261128a';
-import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261128a';
-import { appLink, buildCt, fillTemplate } from '../lib/ct.js';
+import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince } from '../data.js?v=20261129a';
+import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261129a';
+import { appLink, buildCt, replyText } from '../lib/ct.js';
 import { ENGINE_LABEL, PULL_LABEL, isEdited } from '../lib/edits.js';
 import { pendingCards } from '../lib/chat.js';
-import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261128a';
+import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261129a';
 import { memberR2, postAccounts, linkCode } from './shared.js';
 import { SKIP_REASONS } from '../lib/feedback.js';
-import { liveNotes } from '../lib/feed.js?v=20261128a';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261128a';
+import { liveNotes } from '../lib/feed.js?v=20261129a';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261129a';
 
 const THREADS_LIMIT = 500;
 const THREADS_URL = 'https://www.threads.com/';
@@ -94,7 +94,7 @@ const whenPosted = (at) => `${vnTime(at)}${vnDate(new Date(at)) === vnDate() ? '
 function originals(view) {
   const account = view.linkAccount;
   const ct = ctOf(view);
-  const r2 = account && ct ? fillTemplate(view.r2.r2_template, appLink(ct)) : null;
+  const r2 = account && ct ? replyText(view.card.r2, view.r2.r2_template, appLink(ct)) : null;
   return { op: view.card.op, r1: view.card.r1, r2, account };
 }
 
@@ -332,7 +332,7 @@ async function markPosted(view) {
   }
   toast('Đã ghi: đã đăng.');
   // Right after a post is when a member has an idea to keep: Insights asks once a day (views/jot.js).
-  import('./jot.js?v=20261128a').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
+  import('./jot.js?v=20261129a').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
   afterChoice(view);
   q(view, '#pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
