@@ -1,11 +1,12 @@
-import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut } from '../data.js?v=20261130a';
-import { squarePhoto } from '../lib/photo.js?v=20261130a';
-import { addedToast } from '../lib/pool.js?v=20261130a';
+import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261130b';
+import { connection, errorText, isWaiting, vnDay } from '../lib/schedule.js?v=20261130b';
+import { squarePhoto } from '../lib/photo.js?v=20261130b';
+import { addedToast } from '../lib/pool.js?v=20261130b';
 import { hasLinkSlot, isValidAccountCode, appLink, buildCt } from '../lib/ct.js';
-import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130a';
+import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130b';
 import { settingsFor, homeAccount, isActive, memberR2, freshCode, linkCode, postAccounts } from './shared.js';
 import { showMemberPanel } from './members-admin.js';
-import { showTargetsPanel } from './targets.js?v=20261130a';
+import { showTargetsPanel } from './targets.js?v=20261130b';
 
 // Cài đặt in four sections, each with its own heading (Nam, 2026-11-04: the page ran as one long column with nothing
 // set apart): Hồ sơ, Tài khoản Threads (one row per account, its link code, edited in place), Bình luận 2 (one text for
@@ -72,6 +73,53 @@ function profile(ctx) {
 }
 
 // One row per account: its handle, kind and link code; Sửa opens the editor under the row.
+// Kết nối Threads (Nam, 2026-11-30): one sign-in per seeding account lets Studio post and schedule for it.
+function connectLine(ctx, account) {
+  const state = connection(ctx.threads, account.id);
+  const until = ctx.threads.find((x) => x.account_id === account.id)?.expires_at;
+  const text = state === 'connected' ? `<b>Đã kết nối</b><small>Đăng thẳng và hẹn giờ được. Studio tự gia hạn${until ? `, hạn hiện tại ${vnDay(until).split('-').reverse().join('/')}` : ''}.</small>`
+    : state === 'expired' ? '<b>Cần kết nối lại</b><small>Bài hẹn giờ trên tài khoản này sẽ không đăng được.</small>'
+    : '<b>Chưa kết nối</b><small>Kết nối để đăng thẳng và hẹn giờ, khỏi sao chép.</small>';
+  return `<div class="th-line is-${state}"><span class="th-ic" aria-hidden="true">${icon(state === 'connected' ? 'check' : 'threads')}</span><span class="th-text">${text}</span>
+    ${state === 'connected' ? `<button type="button" class="sch-link" data-th="disconnect" data-id="${esc(account.id)}">Ngắt</button>`
+      : `<button type="button" class="btn btn-gold sm" data-th="connect" data-id="${esc(account.id)}">${state === 'expired' ? 'Kết nối lại' : 'Kết nối Threads'}</button>`}</div>`;
+}
+
+const THREADS_RESULT = {
+  ok: (q) => `Đã kết nối @${q.get('want')}.`,
+  wrong_account: (q) => `Trình duyệt đang đăng nhập @${q.get('got')}. Đổi sang @${q.get('want')} trên Threads rồi kết nối lại.`,
+  denied: () => 'Bạn chưa cho phép nên chưa kết nối.',
+  expired: () => 'Lần kết nối đã quá hạn. Bấm Kết nối lại.',
+  failed: () => 'Chưa kết nối được. Tài khoản cần được thêm làm Threads Tester và để công khai.',
+};
+
+// Meta sends her back here with the result in the address; it is said once and taken out of the address.
+function threadsResult() {
+  const query = new URLSearchParams(window.location.search);
+  const say = THREADS_RESULT[query.get('threads')];
+  if (!say) return;
+  toast(say(query));
+  history.replaceState(null, '', `${window.location.pathname}#/cai-dat`);
+}
+
+function wireThreads(main, ctx) {
+  main.querySelectorAll('[data-th]').forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const out = await threadsCall({ action: b.dataset.th, account_id: b.dataset.id });
+        if (out.url) { window.location.assign(out.url); return; }
+        toast(b.dataset.th === 'connect' ? 'Đã kết nối.' : 'Đã ngắt kết nối.');
+        await renderSettings(main, ctx, '#st-accounts');
+      } catch (error) {
+        console.error(error);
+        toast(errorText(error.code === 'failed' ? null : error.code));
+        b.disabled = false;
+      }
+    };
+  });
+}
+
 function accountRow(ctx, account) {
   const card = account.kind === 'card';
   const code = linkCode(ctx, account);
@@ -80,6 +128,7 @@ function accountRow(ctx, account) {
       <span class="ac-id"><b data-title>@${esc(account.handle)}</b>
         <small><span class="ac-kind ${card ? 'seed' : 'cre'}">${KIND_LABEL[account.kind]}</span><span class="ac-code">Mã link <code data-code>${esc(code)}</code></span></small></span>
       <button type="button" class="btn btn-line sm" data-open-row aria-expanded="false" aria-controls="ac-${esc(account.id)}">Sửa</button></div>
+    ${card ? connectLine(ctx, account) : ''}
     <form class="ac-edit" id="ac-${esc(account.id)}" data-account="${esc(account.id)}" hidden novalidate>
       <label class="field"><span>Tên tài khoản Threads</span>
         <span class="at-input"><i>@</i><input name="handle" value="${esc(account.handle)}" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="80" placeholder="ten.tai.khoan"></span></label>
@@ -172,6 +221,12 @@ function wireRetire(ctx, f, account, main) {
     const button = e.currentTarget;
     button.disabled = true;
     try {
+      // A post waiting on this account would never go out, so the schedule is cancelled first.
+      if ((await loadScheduled(account.member_id)).some((r) => r.account_id === account.id && isWaiting(r))) {
+        toast(errorText('has_scheduled'));
+        button.disabled = false;
+        return;
+      }
       await keepHome(ctx, account.member_id, async () => {
         await setAccountActive(account.id, false);
         account.active = false;
@@ -468,6 +523,7 @@ function wireNav(main) {
 }
 
 export async function renderSettings(main, ctx, at = null) {
+  ctx.threads = await loadThreadsAccounts();
   // Seeding accounts first, oldest first, then the creative ones; retired ones fold away at the end.
   const order = (a, b) => (a.kind === 'creative') - (b.kind === 'creative')
     || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.handle.localeCompare(b.handle);
@@ -503,6 +559,8 @@ export async function renderSettings(main, ctx, at = null) {
     };
   });
   main.querySelector('#out').onclick = () => signOut();
+  wireThreads(main, ctx);
+  threadsResult();
   wireNav(main);
   if (at) main.querySelector(at)?.scrollIntoView({ block: 'start' });
   showTargetsPanel(main.querySelector('[data-slot="targets"]'), ctx);

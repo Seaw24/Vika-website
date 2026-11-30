@@ -1,0 +1,165 @@
+/* Đăng thẳng và hẹn giờ (Nam, 2026-11-30). A dark panel with gold light, the time set large, in Studio's own colors. */
+.sch{position:relative;isolation:isolate;overflow:hidden;display:grid;gap:16px;padding:clamp(20px,4vw,30px);border-radius:var(--stage-r);background:var(--dark);color:var(--on-dark);
+  box-shadow:0 30px 60px -34px rgba(23,18,14,.7),inset 0 0 0 1px rgba(229,179,58,.22)}
+.sch::before{content:"";position:absolute;z-index:-1;right:-30%;top:-70%;width:min(90vw,520px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(229,179,58,.34),transparent 64%)}
+.sch.is-posted{box-shadow:0 30px 60px -34px rgba(23,18,14,.7),inset 0 0 0 1px rgba(122,196,178,.35)}
+.sch.is-posted::before{background:radial-gradient(circle,rgba(86,168,150,.34),transparent 64%)}
+.sch.is-failed{box-shadow:0 30px 60px -34px rgba(23,18,14,.7),inset 0 0 0 1px rgba(232,133,103,.45)}
+.sch.is-failed::before{background:radial-gradient(circle,rgba(196,90,60,.38),transparent 64%)}
+.sch :focus-visible{outline-color:var(--gold)}
+.sch-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sch-badge{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 12px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  background:rgba(229,179,58,.16);color:var(--gold-2);box-shadow:inset 0 0 0 1px rgba(229,179,58,.35)}
+.sch-badge i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.sch-badge.gold i{animation:sch-pulse 1.8s ease-in-out infinite}
+.sch-badge.ok{background:rgba(122,196,178,.14);color:#9fdccd;box-shadow:inset 0 0 0 1px rgba(122,196,178,.35)}
+.sch-badge.warn{background:rgba(232,133,103,.16);color:#f4ab90;box-shadow:inset 0 0 0 1px rgba(232,133,103,.4)}
+@keyframes sch-pulse{50%{opacity:.25;transform:scale(.7)}}
+.sch-count{font-size:13.5px;color:var(--on-dark-muted);font-variant-numeric:tabular-nums}
+.sch-time{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.sch-time b{font-size:clamp(60px,17vw,92px);font-weight:500;line-height:.9;letter-spacing:-.055em;font-variant-numeric:tabular-nums;color:var(--gold-2)}
+.sch.is-posted .sch-time b{color:var(--on-dark)}
+.sch.is-failed .sch-time b{color:var(--on-dark-muted)}
+.sch-time span{display:grid;padding-bottom:4px;font-size:14px;color:var(--on-dark-muted);line-height:1.35}
+.sch-time em{font-style:normal;font-size:21px;font-weight:500;color:var(--on-dark);letter-spacing:-.02em}
+.sch-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:500}
+.sch-who svg{width:17px;height:17px;color:var(--gold)}
+.sch-zone{margin-left:auto;font-size:12px;font-weight:400;color:var(--on-dark-muted);padding:3px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--on-dark-line)}
+.sch-big{font-size:clamp(23px,5vw,30px);font-weight:500;letter-spacing:-.03em;line-height:1.2}
+.sch-big b{font-weight:500;color:var(--gold-2)}
+.sch-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sch-steps li{display:grid;gap:8px;padding-top:12px;border-top:2px solid var(--on-dark-line);font-size:12.5px;color:var(--on-dark-muted);line-height:1.3}
+.sch-steps i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:11px;font-weight:700;box-shadow:inset 0 0 0 1px var(--on-dark-line)}
+.sch-steps svg{width:13px;height:13px}
+.sch-steps li.done{border-color:var(--gold);color:var(--on-dark)}
+.sch-steps li.done i{background:var(--gold);color:var(--dark);box-shadow:none}
+.sch-steps li.now{color:var(--on-dark);border-image:linear-gradient(90deg,var(--gold),rgba(244,238,226,.14),var(--gold)) 1;animation:sch-glow 1.2s ease-in-out infinite}
+.sch-steps li.now i{box-shadow:inset 0 0 0 1.5px var(--gold);color:var(--gold)}
+@keyframes sch-glow{50%{opacity:.55}}
+.sch-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sch-acts.main .btn{flex:1 1 160px;min-height:54px}
+.sch-link{min-height:40px;padding:0 6px;font-size:13.5px;font-weight:500;color:var(--on-dark-muted);text-decoration:underline;text-underline-offset:4px}
+.sch-link:hover{color:var(--on-dark)}
+.sch-acts > .sch-link{margin-left:auto}
+.sch-note{font-size:13px;color:var(--on-dark-muted)}
+.sch-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--on-dark-line);padding-top:6px}
+.sch-error{display:flex;gap:10px;padding:12px 14px;border-radius:16px;background:rgba(232,133,103,.14);color:#ffd0c0;font-size:14px;line-height:1.5}
+.sch-error svg{flex:none;width:18px;height:18px;margin-top:2px}
+.sch-dirty{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:18px;background:rgba(229,179,58,.14);font-size:13.5px;color:var(--gold-2)}
+.sch .acct-pick{color:var(--on-dark)}
+.sch .acct-pick-l{color:var(--on-dark-muted)}
+.sch .acct-pick button{border-color:var(--on-dark-line);color:var(--on-dark)}
+.sch .acct-pick button[aria-checked="true"]{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+.sch-offer{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:10px 0;padding:14px 16px;border-radius:18px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)}
+.sch-offer > svg{width:22px;height:22px;color:var(--gold-text);flex:none}
+.sch-offer > span{flex:1 1 180px;display:grid;line-height:1.4}
+.sch-offer b{font-weight:500}
+.sch-offer small{font-size:12.5px;color:var(--muted)}
+
+/* The time sheet */
+.sch-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.sch-quick button{display:grid;justify-items:center;gap:2px;min-height:62px;padding:8px 4px;border-radius:16px;border:1px solid var(--line-2);background:var(--paper);transition:background .2s,border-color .2s,color .2s}
+.sch-quick small{font-size:11.5px;color:var(--muted)}
+.sch-quick b{font-size:19px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sch-quick button[aria-pressed="true"]{background:var(--dark);border-color:var(--dark);color:var(--gold-2)}
+.sch-quick button[aria-pressed="true"] small{color:var(--on-dark-muted)}
+.sch-fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:12px}
+.sch-fields label{display:grid;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.sch-fields select{width:100%;min-width:0;min-height:50px;padding:0 14px;border-radius:var(--field-r);border:1px solid var(--line-2);background:var(--paper);font-size:16px}
+.sch-summary{display:flex;gap:10px;align-items:flex-start;margin-top:14px!important;padding:12px 14px;border-radius:16px;background:var(--gold-wash);color:var(--gold-text);font-size:14px;line-height:1.5}
+.sch-summary svg{flex:none;width:18px;height:18px;margin-top:2px}
+.sch-summary b{color:var(--ink)}
+.sch-summary.bad{background:var(--warn-bg);color:var(--warn)}
+.sch-others{margin-top:16px}
+.sch-others ul{display:grid;margin-top:6px}
+.sch-others li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.sch-others b{flex:none;font-weight:500}
+.sch-others span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.sch-preview{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;margin-top:14px!important;padding:14px 16px;border-radius:16px;background:var(--paper)}
+.sch-sheet-acts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.sch-sheet-acts .btn{flex:1 1 140px}
+
+/* Kho bài: Lịch đăng and the scheduled tickets */
+.ag{display:grid;gap:12px;padding:clamp(16px,3vw,22px);border-radius:24px;background:rgba(229,179,58,.07);box-shadow:inset 0 0 0 1px rgba(229,179,58,.28)}
+.ag .kb-held-h,.kb-held .kb-held-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ag .kb-held-h svg{width:19px;height:19px;color:var(--gold)}
+.kb-held .kb-held-h svg{width:19px;height:19px;color:var(--on-dark-muted)}
+.ag-sub{font-size:13px;color:var(--on-dark-muted);margin-top:-6px;line-height:1.5}
+.ag ol{display:grid;gap:8px}
+.ag a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 16px;border-radius:20px;text-decoration:none;color:var(--on-dark);
+  background:linear-gradient(100deg,rgba(229,179,58,.16),rgba(244,238,226,.05) 55%);box-shadow:inset 0 0 0 1px rgba(229,179,58,.24);transition:transform .35s var(--ease),box-shadow .25s}
+.ag a:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px rgba(229,179,58,.55)}
+.ag-time{display:grid;justify-items:start;min-width:78px;padding-right:14px;border-right:1px solid var(--on-dark-line)}
+.ag-time b{font-size:27px;font-weight:500;line-height:1.1;letter-spacing:-.04em;color:var(--gold-2);font-variant-numeric:tabular-nums}
+.ag-time small{font-size:11.5px;color:var(--on-dark-muted)}
+.ag-body{display:grid;min-width:0}
+.ag-op{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+.ag-body small{font-size:12px;color:var(--on-dark-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-state{display:flex;align-items:center;gap:8px}
+.ag-state em{font-style:normal;font-size:12px;color:var(--on-dark-muted);white-space:nowrap}
+.ag-state em.bad{color:#f4ab90;font-weight:500}
+.ag-state svg{width:16px;height:16px;color:var(--gold)}
+.ag li.bad a{background:rgba(232,133,103,.12);box-shadow:inset 0 0 0 1px rgba(232,133,103,.4)}
+.ag li.bad .ag-time b{color:#f4ab90}
+@media (max-width:480px){.ag a{grid-template-columns:auto minmax(0,1fr)}.ag-state{grid-column:2;justify-content:space-between}.ag-time{grid-row:span 2}}
+.sch-chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 14px;border-radius:999px;background:var(--dark);color:var(--on-dark);font-size:13px}
+.sch-chip svg{width:15px;height:15px;color:var(--gold)}
+.sch-chip b{font-size:15px;font-weight:700;color:var(--gold-2);font-variant-numeric:tabular-nums}
+.sch-chip.bad{background:var(--warn-bg);color:var(--warn)}
+.sch-chip.bad svg{color:var(--warn)}
+
+/* Cài đặt: the connection of each seeding account */
+.th-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:16px;background:var(--paper)}
+.th-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--sand);flex:none}
+.th-ic svg{width:15px;height:15px}
+.th-text{flex:1 1 180px;display:grid;line-height:1.4;min-width:0}
+.th-text b{font-size:13.5px;font-weight:500}
+.th-text small{font-size:12px;color:var(--muted)}
+.th-line.is-connected .th-ic{background:var(--ok-bg);color:var(--ok)}
+.th-line.is-expired{background:var(--warn-bg)}
+.th-line.is-expired .th-text b{color:var(--warn)}
+.th-line .sch-link{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.sch-badge i,.sch-steps li.now{animation:none}.ag a:hover{transform:none}}
+
+/* On the dark panel the account chips need their own ground, and the dock must keep both words whole. */
+.sch .acct-pick button[aria-checked="false"]{background:rgba(244,238,226,.07);color:var(--on-dark);box-shadow:none}
+.dock [data-sch].btn{padding:0 16px;white-space:nowrap}
+.dock .main-act[data-sch]{flex:1 0 auto}
+@media (max-width:420px){.dock [data-sch] svg{display:none}}
+a.sch-chip{text-decoration:none;min-height:44px;padding:0 18px}
+
+/* Scheduled is solid gold with dark text, everywhere a scheduled post shows (Nam, 2026-11-30: "the color is not so
+   clear"). Held cards stay ivory, so the two never look alike. */
+.ag{background:none;box-shadow:inset 0 0 0 1.5px var(--gold)}
+.ag .kb-held-h{color:var(--gold-2)}
+.ag a{color:var(--dark);background:linear-gradient(105deg,#f7d36e,#e5b33a);box-shadow:0 16px 30px -20px rgba(229,179,58,.9)}
+.ag a:hover{box-shadow:0 20px 34px -18px rgba(229,179,58,1)}
+.ag-time{border-right-color:rgba(23,18,14,.22)}
+.ag-time b{color:var(--dark);font-weight:700}
+.ag-time small,.ag-body small,.ag-state em{color:rgba(23,18,14,.78)}
+.ag-op{font-weight:500}
+.ag-state svg{color:var(--dark)}
+.ag li.bad a{color:#fff;background:linear-gradient(105deg,#b4533a,#933b24);box-shadow:none}
+.ag li.bad .ag-time b,.ag li.bad .ag-time small,.ag li.bad .ag-body small,.ag li.bad .ag-state em.bad,.ag li.bad .ag-state svg{color:#fff}
+.ag li.bad .ag-time{border-right-color:rgba(255,255,255,.3)}
+
+.sch-chip{background:var(--gold);color:var(--dark);font-weight:500}
+.sch-chip svg,.sch-chip b{color:var(--dark)}
+.sch-chip.bad{background:#933b24;color:#fff}
+.sch-chip.bad svg{color:#fff}
+
+.sch.is-scheduled{background:linear-gradient(140deg,#f9da7e,#e5b33a 70%);color:var(--dark);box-shadow:0 30px 60px -34px rgba(160,120,20,.85)}
+.sch.is-scheduled::before{background:radial-gradient(circle,rgba(255,247,220,.75),transparent 62%)}
+.sch.is-scheduled :focus-visible{outline-color:var(--dark)}
+.is-scheduled .sch-badge{background:var(--dark);color:var(--gold-2);box-shadow:none}
+.is-scheduled .sch-time b,.is-scheduled .sch-time em,.is-scheduled .sch-who svg{color:var(--dark)}
+.is-scheduled .sch-time b{font-weight:700}
+.is-scheduled .sch-count,.is-scheduled .sch-time span,.is-scheduled .sch-steps li,.is-scheduled .sch-link,.is-scheduled .sch-zone{color:rgba(23,18,14,.8)}
+.is-scheduled .sch-link:hover{color:var(--dark)}
+.is-scheduled .sch-zone,.is-scheduled .sch-steps i{box-shadow:inset 0 0 0 1px rgba(23,18,14,.35)}
+.is-scheduled .sch-steps li{border-color:rgba(23,18,14,.22)}
+.is-scheduled .sch-acts .btn-ghost{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
+.is-scheduled .sch-dirty{background:var(--dark)}
+
+/* One tap on a pool card opens its page (Nam, 2026-11-30). */
+.fc-post{cursor:pointer}

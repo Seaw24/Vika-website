@@ -1,13 +1,16 @@
-import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince } from '../data.js?v=20261130a';
-import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130a';
+import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard } from '../data.js?v=20261130b';
+import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength } from '../lib/schedule.js?v=20261130b';
+import { scheduleHtml, readyHtml, confirmNow, pickTime } from './publish.js?v=20261130b';
+import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130b';
 import { appLink, buildCt, replyText } from '../lib/ct.js';
 import { ENGINE_LABEL, PULL_LABEL, isEdited } from '../lib/edits.js';
 import { pendingCards } from '../lib/chat.js';
-import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130a';
+import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130b';
 import { memberR2, postAccounts, linkCode } from './shared.js';
 import { SKIP_REASONS } from '../lib/feedback.js';
-import { liveNotes } from '../lib/feed.js?v=20261130a';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130a';
+import { takeMessage } from '../lib/feed.js?v=20261130b';
+import { liveNotes } from '../lib/feed.js?v=20261130b';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130b';
 
 const THREADS_LIMIT = 500;
 const THREADS_URL = 'https://www.threads.com/';
@@ -20,8 +23,10 @@ const TABS = [['why', 'Vì sao chọn'], ['src', 'Bài gốc'], ['keep', 'Ý c�
 
 // The page renders once. Every action after that updates only the piece it changed, so typing,
 // copying and choosing never reload the page or move the reader.
-export async function renderCard(main, ctx, assignmentId) {
-  const a = await loadAssignment(assignmentId);
+export async function renderCard(main, ctx, assignmentId, cardId = null) {
+  // Opened from Kho chung to read: a stand-in for the assignment she does not have yet.
+  const card = cardId ? await loadCard(cardId) : null;
+  const a = cardId ? card && { id: `xem-${cardId}`, member_id: ctx.me.id, released_at: null, card } : await loadAssignment(assignmentId);
   if (!a) {
     main.innerHTML = `<a class="linkish" href="#/">${icon('left')}Kho bài</a><div class="empty" style="margin-top:16px"><h2>Không tìm thấy bài này</h2><p>Bài có thể đã được đổi tuần.</p></div>`;
     return;
@@ -29,8 +34,9 @@ export async function renderCard(main, ctx, assignmentId) {
   const mine = a.member_id === ctx.me.id && !a.released_at;
   // A Insights note written from this page carries the card (views/jot.js); main.js clears it on the next page.
   ctx.jotCard = { id: a.card.id, op: a.card.op };
-  const [events, posts, notes, today] = await Promise.all([loadEvents([a.id]), loadPosts([a.id]), loadComments([a.card.id]),
-    mine ? loadPostedSince(a.member_id, new Date(`${vnDate()}T00:00:00+07:00`).toISOString()).catch(() => []) : []]);
+  const [events, posts, notes, today, connected, scheduled] = await Promise.all([loadEvents([a.id]), loadPosts([a.id]), loadComments([a.card.id]),
+    mine ? loadPostedSince(a.member_id, new Date(`${vnDate()}T00:00:00+07:00`).toISOString()).catch(() => []) : [],
+    loadThreadsAccounts(), loadScheduled(a.member_id)]);
   threads.set(a.card.id, liveNotes(notes));
   const view = {
     main,
@@ -40,10 +46,15 @@ export async function renderCard(main, ctx, assignmentId) {
     // A card released to the shared pool (migration card_pool) is nobody's until a member takes it again.
     released: Boolean(a.released_at),
     mine,
+    unheld: Boolean(cardId),
     cardAccounts: ctx.team.accounts.filter((x) => x.member_id === a.member_id && x.kind === 'card'),
     events,
     post: posts[0] ?? null,
     tab: 'why',
+    connected,
+    scheduled,
+    // Text she changed on a scheduled card and has not saved into the schedule.
+    typed: {},
     answered: new Set(events.filter((e) => e.type === 'answered' && ['edit', 'chat'].includes(e.payload?.kind)).map((e) => e.payload.part)),
   };
   // Her Bình luận 2 text is hers, one for every seeding account (Nam, 2026-09-27); its link carries the code of the
@@ -52,9 +63,46 @@ export async function renderCard(main, ctx, assignmentId) {
   view.home = view.r2?.account ?? null;
   view.accounts = postAccounts(ctx, a.member_id);
   view.linkAccount = startAccount(view, today);
+  // A scheduled card stays on the account it was scheduled for.
+  if (sched(view)) view.linkAccount = ctx.team.accounts.find((x) => x.id === sched(view).account_id) ?? view.linkAccount;
   ctx.onLeave = () => askLeave(view);
   paint(view);
+  watch(view);
 }
+
+// Reading holds nothing. The first thing she does with the card holds it: an edit, a copy, a post or a schedule.
+// Resolves false, and says why, when the card cannot be hers.
+function ensureHeld(view) {
+  if (!view.unheld) return Promise.resolve(true);
+  view.holding ??= (async () => {
+    if (!view.cardAccounts.some((x) => x.active !== false)) {
+      toast('Thêm một tài khoản seeding trong Cài đặt rồi dùng bài nhé.');
+      return false;
+    }
+    let result;
+    try { result = await takeCard(view.card.id); } catch (error) { console.error(error); result = null; }
+    if (!result?.assignment_id) { toast(takeMessage(result)); return false; }
+    view.a.id = result.assignment_id;
+    view.unheld = false;
+    // The address becomes the held card's own, without painting the page again.
+    history.replaceState(null, '', `#/bai/${encodeURIComponent(view.a.id)}`);
+    // What she typed while the hold was on its way is kept under the card's real name.
+    for (const [part] of PARTS) {
+      const area = q(view, `[data-edit="${part}"]`);
+      if (area && area.value !== originals(view)[part]) draftStore.set(draftKey(view, part, originals(view).account), area.value);
+    }
+    q(view, '.post-intro').innerHTML = introHtml(view);
+    q(view, '#pick').outerHTML = pickBlock(view);
+    sync(view);
+    toast('Đã giữ bài này cho bạn.');
+    return true;
+  })().finally(() => { view.holding = null; });
+  return view.holding;
+}
+
+const sched = (view) => liveSchedules(view.scheduled).get(view.a.id) ?? null;
+const canPublish = (view) => view.mine && !view.post && !view.released && !isClaimed(view) && view.linkAccount
+  && connection(view.connected, view.linkAccount.id) === 'connected';
 
 // The account a card starts on: where it was posted, else her last pick on this card, else the account its link was
 // made for, else the account with the fewest posted taps today (the oldest on a tie), so her posts spread over her
@@ -105,14 +153,20 @@ const copiedParts = (view) => {
   return new Set(view.events.filter((e) => e.type === 'copied' && (e.payload?.part !== 'r2' || !e.payload.ct || e.payload.ct === ct))
     .map((e) => e.payload?.part));
 };
-const textOf = (view, part, o) => draftStore.get(draftKey(view, part, o.account)) ?? o[part];
+const textOf = (view, part, o) => {
+  const row = sched(view);
+  if (row) return view.typed[part] ?? row[part];
+  return draftStore.get(draftKey(view, part, o.account)) ?? o[part];
+};
+const locked = (view) => !view.mine || ['publishing', 'posted'].includes(sched(view)?.state) || (sched(view) ? isSending(sched(view)) : false);
+const dirty = (view) => Object.entries(view.typed).some(([part, text]) => sched(view) && text !== sched(view)[part]);
 const lastEdit = (view, part) => view.events.filter((e) => e.type === 'edited' && e.payload?.part === part).at(-1) ?? null;
 const base = (view) => ({ assignment_id: view.a.id, card_id: view.card.id, account_id: view.post?.account_id ?? view.linkAccount?.id ?? view.home?.id ?? null });
 const q = (view, sel) => view.root.querySelector(sel);
 
 // The next thing to do: the first part not yet copied.
 function nextStep(view, o, copied) {
-  if (isClaimed(view)) return null;
+  if (isClaimed(view) || sched(view) || canPublish(view)) return null;
   for (const [part] of PARTS) {
     if (copied.has(part)) continue;
     if (part === 'r2' && o.r2 === null) return null;
@@ -123,7 +177,7 @@ function nextStep(view, o, copied) {
 
 /* ---------- Markup ---------- */
 
-const countText = (text) => `${[...text].length}/${THREADS_LIMIT}`;
+const countText = (text) => `${threadsLength(text)}/${THREADS_LIMIT}`;
 const copyLabel = (done) => done ? `${icon('check')}Đã sao chép` : `${icon('copy')}Sao chép`;
 
 function stateHtml(view, part, edited) {
@@ -142,9 +196,9 @@ function partBlock(view, [part, label, where], i, o) {
   return `<li class="part" id="part-${part}" data-i="${i}">
     <span class="step">${i + 1}</span>
     <div class="part-card">
-      ${head}<span class="count${[...text].length > THREADS_LIMIT ? ' over' : ''}" data-count="${part}">${countText(text)}</span></div>
+      ${head}<span class="count${threadsLength(text) > THREADS_LIMIT ? ' over' : ''}" data-count="${part}">${countText(text)}</span></div>
       ${part === 'r2' ? accountPick(view) : ''}
-      <textarea rows="1" aria-label="${esc(label)}" data-edit="${part}" spellcheck="false"${view.mine ? '' : ' readonly'}>${esc(text)}</textarea>
+      <textarea rows="1" aria-label="${esc(label)}" data-edit="${part}" spellcheck="false"${locked(view) ? ' readonly' : ''}>${esc(text)}</textarea>
       <div class="part-foot"><span class="state" data-state="${part}">${stateHtml(view, part, isEdited(o[part], text))}</span>
         <button class="btn copy btn-line" data-copy="${part}">${copyLabel(false)}</button></div>
       ${part === 'op' && view.card.runner_up_op ? `<details class="alt"><summary>Có bản thay thế cho bài đăng<span class="plus"></span></summary>
@@ -158,16 +212,23 @@ function partBlock(view, [part, label, where], i, o) {
 function accountPick(view) {
   const on = view.linkAccount;
   if (!on) return '';
-  if (view.post || isClaimed(view) || !view.mine || view.accounts.length < 2) {
+  if (view.post || isClaimed(view) || sched(view) || canChoose(view) || !view.mine || view.accounts.length < 2) {
     return `<p class="acct-on">${icon('link')}<span>Link của <b>@${esc(on.handle)}</b>${view.post ? '' : ' · đăng bài trên tài khoản này'}</span></p>`;
   }
-  return `<div class="acct-pick" role="radiogroup" aria-label="Đăng trên tài khoản nào"><span class="acct-pick-l">Đăng trên</span>
-    ${view.accounts.map((x) => `<button type="button" role="radio" aria-checked="${x.id === on.id}" data-acct="${esc(x.id)}">@${esc(x.handle)}</button>`).join('')}</div>`;
+  return chooser(view);
 }
+
+const chooser = (view) => `<div class="acct-pick" role="radiogroup" aria-label="Đăng trên tài khoản nào"><span class="acct-pick-l">Đăng trên</span>
+  ${view.accounts.map((x) => `<button type="button" role="radio" aria-checked="${x.id === view.linkAccount.id}" data-acct="${esc(x.id)}">@${esc(x.handle)}</button>`).join('')}</div>`;
+// With any account connected, the account is picked in the posting panel at the top, not above Bình luận 2.
+const canChoose = (view) => view.mine && view.accounts.some((x) => connection(view.connected, x.id) === 'connected');
 
 // Where the card stands. The daily read finds the post on any of her accounts.
 function pickBlock(view) {
   const k = claim(view);
+  const row = sched(view);
+  if (row) return scheduleHtml(row, view.ctx.team.accounts.find((x) => x.id === row.account_id)?.handle ?? '', { dirty: dirty(view) });
+  if (canPublish(view)) return readyHtml(view.linkAccount.handle, view.accounts.length > 1 ? chooser(view) : '', { held: !view.unheld });
   if (view.post) {
     return `<section class="pick" id="pick"><div class="posted-banner">${icon('check')}<span>Đã đăng trên <b>@${esc(postedOn(view)?.handle ?? '')}</b>. Lần đọc Threads đã xác nhận bài này.</span></div></section>`;
   }
@@ -183,13 +244,23 @@ function pickBlock(view) {
       <button class="linkish" data-unpost>${icon('undo')}Chưa đăng, bỏ đánh dấu</button></div></section>`;
   }
   const missing = k?.status === 'missing';
-  return `<section class="pick" id="pick">${missing ? `<p class="notice warn">${icon('info')}<span>Lần đọc Threads chưa thấy bài này trên tài khoản nào của bạn sau khi bạn đánh dấu đã đăng. Kiểm tra link ở bình luận 2, rồi bấm Đã đăng xong khi bài đã lên.</span></p>` : ''}
-    <div class="pick-foot"><span class="tiny muted">Đăng trên tài khoản đã chọn ở Bình luận 2. Máy đọc Threads tự tìm bài.</span><span class="pick-acts"><button class="linkish" data-release>${icon('bookmark')}Bỏ giữ bài này</button><button class="linkish strong" data-posted>${icon('check')}Đã đăng xong</button></span></div></section>`;
+  const state = view.linkAccount ? connection(view.connected, view.linkAccount.id) : 'none';
+  const offer = view.linkAccount && view.connected ? `<div class="sch-offer">${icon('clock')}<span><b>${state === 'expired' ? `@${esc(view.linkAccount.handle)} cần kết nối lại` : 'Đăng thẳng và hẹn giờ'}</b>
+    <small>${state === 'expired' ? 'Kết nối lại để đăng và hẹn giờ.' : `Kết nối @${esc(view.linkAccount.handle)} một lần, khỏi sao chép.`}</small></span><a class="btn btn-ink sm" href="#/cai-dat">Kết nối</a></div>` : '';
+  return `<section class="pick" id="pick">${canChoose(view) && view.accounts.length > 1 ? chooser(view) : ''}${offer}${missing ? `<p class="notice warn">${icon('info')}<span>Lần đọc Threads chưa thấy bài này trên tài khoản nào của bạn sau khi bạn đánh dấu đã đăng. Kiểm tra link ở bình luận 2, rồi bấm Đã đăng xong khi bài đã lên.</span></p>` : ''}
+    <div class="pick-foot"><span class="tiny muted">Đăng trên tài khoản đã chọn ở Bình luận 2. Máy đọc Threads tự tìm bài.</span><span class="pick-acts">${view.unheld ? '' : `<button class="linkish" data-release>${icon('bookmark')}Bỏ giữ bài này</button>`}<button class="linkish strong" data-posted>${icon('check')}Đã đăng xong</button></span></div></section>`;
 }
 
 function introHtml(view) {
   const k = claim(view);
-  const [h, p] = view.post ? ['Bài đã đăng.', 'Nội dung bên dưới là bản viết sẵn.']
+  const row = sched(view);
+  const [h, p] = row?.state === 'posted' ? ['Bài đã lên Threads.', 'Studio đã đăng bài này cho bạn.']
+    : row?.state === 'failed' ? ['Bài cần bạn xem.', 'Studio chưa đăng xong. Lý do ở bên dưới.']
+    : row && isSending(row) ? ['Đang đăng bài.', 'Studio đang gửi bài và 2 bình luận lên Threads.']
+    : row ? ['Bài đã có lịch.', `Studio tự đăng lúc ${whenLine(row.publish_at)}, giờ Việt Nam. Bạn vẫn sửa chữ và đổi giờ được trước đó.`]
+    : view.unheld ? ['Cả bài đây.', 'Bạn chưa giữ bài này. Sửa, sao chép, đăng hay hẹn giờ thì bài mới thành của bạn.']
+    : canPublish(view) ? ['Đăng bài này', 'Đọc và sửa ngay trong khung, rồi đăng ngay hoặc hẹn giờ.']
+    : view.post ? ['Bài đã đăng.', 'Nội dung bên dưới là bản viết sẵn.']
     : k?.status === 'claimed' ? ['Đã đăng, chờ xác nhận.', 'Máy đọc Threads sẽ tìm bài này trên các tài khoản của bạn và bắt đầu đếm số liệu.']
     : ['Đăng bài này', 'Chọn tài khoản ở Bình luận 2, rồi sao chép từng phần theo thứ tự và dán vào Threads trên tài khoản đó. Sửa thẳng trong khung nếu cần.'];
   return `<h1>${h}</h1><p class="muted" style="margin-top:8px">${p}</p>`;
@@ -197,7 +268,14 @@ function introHtml(view) {
 
 function dockInner(view, next) {
   const label = PARTS.find(([p]) => p === next)?.[1];
-  const act = view.post ? `<span class="done-msg">${icon('check')}<span>Bài đã đăng</span></span>`
+  const row = sched(view);
+  const done = (ico, text) => `<span class="done-msg">${icon(ico)}<span>${text}</span></span>`;
+  const act = row?.state === 'posted' ? done('check', 'Đã đăng lên Threads')
+    : row?.state === 'failed' ? done('info', 'Chưa đăng được')
+    : row && isSending(row) ? done('send', 'Đang đăng…')
+    : row ? done('clock', `Đã hẹn ${esc(whenLine(row.publish_at))}`)
+    : canPublish(view) ? `<button class="btn btn-gold main-act" data-sch="new">${icon('clock')}<span>Hẹn giờ</span></button><button class="btn btn-ghost" data-sch="now-new">Đăng ngay</button>`
+    : view.post ? `<span class="done-msg">${icon('check')}<span>Bài đã đăng</span></span>`
     : isClaimed(view) ? `<span class="done-msg">${icon('check')}<span>Đã đăng · chờ xác nhận</span></span>`
     : view.released ? '<span class="done-msg"><span>Bài đã về kho chung</span></span>'
     : !view.mine ? '<span class="done-msg"><span>Bài của thành viên khác</span></span>'
@@ -295,12 +373,17 @@ function setState(view, part, text) {
 }
 
 function onEdit(view, area) {
+  if (view.unheld) void ensureHeld(view);
   const part = area.dataset.edit;
   const o = originals(view);
-  draftStore.set(draftKey(view, part, o.account), area.value);
+  if (sched(view)) {
+    view.typed[part] = area.value;
+    const bar = q(view, '[data-dirty]');
+    if (bar) bar.hidden = !dirty(view);
+  } else draftStore.set(draftKey(view, part, o.account), area.value);
   const count = q(view, `[data-count="${part}"]`);
   count.textContent = countText(area.value);
-  count.classList.toggle('over', [...area.value].length > THREADS_LIMIT);
+  count.classList.toggle('over', threadsLength(area.value) > THREADS_LIMIT);
   setState(view, part, area.value);
 }
 
@@ -324,7 +407,7 @@ async function recordPosted(view) {
 }
 
 async function markPosted(view) {
-  if (view.post || isClaimed(view) || !view.mine || !view.linkAccount) return;
+  if (view.post || isClaimed(view) || !view.mine || !view.linkAccount || !(await ensureHeld(view))) return;
   if (await recordPosted(view)) {
     toast('Đã ghi: đã đăng. Kể nhanh vì sao bạn sửa nhé.');
     location.hash = '#/';
@@ -332,7 +415,7 @@ async function markPosted(view) {
   }
   toast('Đã ghi: đã đăng.');
   // Right after a post is when a member has an idea to keep: Insights asks once a day (views/jot.js).
-  import('./jot.js?v=20261130a').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
+  import('./jot.js?v=20261130b').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
   afterChoice(view);
   q(view, '#pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -340,7 +423,7 @@ async function markPosted(view) {
 // A new account gives Bình luận 2 a new link; the copy step opens again until she copies it.
 function pickAccount(view, id) {
   const account = view.accounts.find((x) => x.id === id);
-  if (!account || account.id === view.linkAccount?.id || view.post || isClaimed(view)) return;
+  if (!account || account.id === view.linkAccount?.id || view.post || isClaimed(view) || sched(view)) return;
   view.linkAccount = account;
   try { localStorage.setItem(PICK_KEY + view.a.id, account.id); } catch { /* storage blocked */ }
   const li = q(view, '#part-r2');
@@ -349,6 +432,8 @@ function pickAccount(view, id) {
   li.replaceWith(tpl.content.firstElementChild);
   const area = q(view, '[data-edit="r2"]');
   if (area) autoGrow(area);
+  q(view, '#pick').outerHTML = pickBlock(view);
+  q(view, '.post-intro').innerHTML = introHtml(view);
   q(view, `[data-acct="${CSS.escape(id)}"]`)?.focus();
   sync(view);
 }
@@ -381,8 +466,8 @@ async function copyPart(view, part) {
     toast('Chưa sao chép được. Hãy chọn chữ và sao chép.');
     return;
   }
+  if (!view.mine || !(await ensureHeld(view))) return;
   toast(`Đã sao chép ${PARTS.find(([p]) => p === part)[1].toLowerCase()}. Dán vào Threads nhé.`);
-  if (!view.mine) return;
   const original = originals(view)[part];
   if (isEdited(original, text) && lastEdit(view, part)?.payload?.after !== text) {
     view.events.push(await recordEvent({ ...base(view), type: 'edited', payload: { part, before: original, after: text, where: 'portal' } }));
@@ -402,8 +487,8 @@ async function copyAlt(view) {
     toast('Chưa sao chép được. Hãy chọn chữ và sao chép.');
     return;
   }
+  if (!view.mine || !(await ensureHeld(view))) return;
   toast('Đã sao chép bản thay thế.');
-  if (!view.mine) return;
   view.events.push(await recordEvent({ ...base(view), type: 'used_runner_up', payload: { text } }));
   view.events.push(await recordEvent({ ...base(view), type: 'copied', payload: { part: 'runner_up', text } }));
   sync(view);
@@ -430,6 +515,98 @@ async function takeBack(view, button) {
   } catch { toast('Chưa lưu được. Thử lại nhé.'); button.disabled = false; }
 }
 
+/* ---------- Đăng thẳng và hẹn giờ (Nam, 2026-11-30) ---------- */
+
+const textsNow = (view) => Object.fromEntries(PARTS.map(([part]) => [part, q(view, `[data-edit="${part}"]`)?.value ?? '']));
+const othersOn = (view, accountId) => view.scheduled.filter((r) => r.account_id === accountId && isWaiting(r) && r.assignment_id !== view.a.id)
+  .sort((x, y) => Date.parse(x.publish_at) - Date.parse(y.publish_at));
+
+// Her changes to the writer's text count as edits, the same as when she copies them.
+async function recordEdits(view, texts) {
+  const o = originals(view);
+  for (const [part] of PARTS) {
+    if (o[part] == null || !isEdited(o[part], texts[part]) || lastEdit(view, part)?.payload?.after === texts[part]) continue;
+    view.events.push(await recordEvent({ ...base(view), type: 'edited', payload: { part, before: o[part], after: texts[part], where: 'portal' } }));
+  }
+}
+
+// Everything the page shows follows the schedule, so it is read again and the page painted again, in place.
+async function reload(view) {
+  const [scheduled, events] = await Promise.all([loadScheduled(view.a.member_id), loadEvents([view.a.id])]);
+  if (!view.root.isConnected) return;
+  view.scheduled = scheduled;
+  view.events = events;
+  const y = window.scrollY;
+  paint(view);
+  window.scrollTo({ top: y, behavior: 'instant' });
+}
+
+let busy = false;
+async function send(view, body, said) {
+  if (busy) return false;
+  busy = true;
+  view.root.querySelectorAll('[data-sch]').forEach((b) => { b.disabled = true; });
+  try {
+    await threadsCall(body);
+    toast(said);
+    view.typed = {};
+    return true;
+  } catch (error) {
+    console.error(error);
+    toast(errorText(error.code === 'failed' ? null : error.code));
+    return false;
+  } finally {
+    busy = false;
+    await reload(view).catch((error) => console.error(error));
+  }
+}
+
+async function act(view, what) {
+  const row = sched(view);
+  const account = view.linkAccount;
+  if (what === 'new' || what === 'now-new') {
+    if (!canPublish(view)) return;
+    const texts = textsNow(view);
+    const at = what === 'new' ? await pickTime({ handle: account.handle, others: othersOn(view, account.id) })
+      : (await confirmNow(account.handle, texts.op)) && 'now';
+    if (!at || !(await ensureHeld(view))) return;
+    await recordEdits(view, texts);
+    await send(view, { action: 'schedule', client_id: crypto.randomUUID(), assignment_id: view.a.id, account_id: account.id, ...texts,
+      ct: ctOf(view), publish_at: at === 'now' ? null : at }, at === 'now' ? 'Studio đang đăng bài.' : `Đã hẹn ${whenLine(at)}.`);
+    q(view, '#pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else if (!row) {
+    return;
+  } else if (what === 'save') {
+    const texts = textsNow(view);
+    await recordEdits(view, texts);
+    await send(view, { action: 'update', id: row.id, ...texts }, 'Đã lưu vào bài đã hẹn.');
+  } else if (what === 'move') {
+    const at = await pickTime({ handle: account.handle, current: row.publish_at, others: othersOn(view, row.account_id) });
+    if (at) await send(view, { action: 'update', id: row.id, ...textsNow(view), publish_at: at }, `Đã đổi sang ${whenLine(at)}.`);
+  } else if (what === 'now') {
+    const texts = textsNow(view);
+    if (await confirmNow(account.handle, texts.op)) await send(view, { action: 'update', id: row.id, ...texts, publish_at: new Date().toISOString() }, 'Studio đang đăng bài.');
+  } else if (what === 'cancel') {
+    // The text she had on the schedule stays in the boxes.
+    for (const [part] of PARTS) if (row[part] && row[part] !== originals(view)[part]) draftStore.set(draftKey(view, part, account), row[part]);
+    await send(view, { action: 'cancel', id: row.id }, 'Đã huỷ lịch. Bài vẫn ở mục Bạn đang giữ.');
+  } else if (what === 'retry') {
+    await send(view, { action: 'retry', id: row.id }, 'Studio đang đăng lại.');
+  }
+}
+
+// Keeps the countdown true, and reads the schedule again while its time is at hand.
+function watch(view) {
+  let last = Date.now();
+  const timer = setInterval(() => {
+    if (!view.root?.isConnected) { if (Date.now() - last > 10_000) clearInterval(timer); return; }
+    last = Date.now();
+    const row = sched(view);
+    view.root.querySelectorAll('[data-countdown]').forEach((el) => { el.textContent = countdown(el.dataset.countdown); });
+    if (row && isWaiting(row) && isSending(row) && !busy && !dirty(view)) reload(view).catch((error) => console.error(error));
+  }, 4000);
+}
+
 /* ---------- Leaving a card she started ---------- */
 
 // She leaves a card she holds after she copied or changed a part, and has not tapped Đã đăng xong: Studio asks whether
@@ -439,7 +616,7 @@ function started(view) {
   const o = originals(view);
   return copiedParts(view).size > 0 || PARTS.some(([part]) => o[part] != null && isEdited(o[part], textOf(view, part, o)));
 }
-const mustAsk = (view) => view.mine && !view.post && !isClaimed(view) && !view.released && started(view);
+const mustAsk = (view) => view.mine && !view.post && !isClaimed(view) && !view.released && !sched(view) && started(view);
 
 function askLeave(view) {
   if (!mustAsk(view)) return Promise.resolve(true);
@@ -491,7 +668,8 @@ function wire(view) {
     const b = e.target.closest('button');
     if (!b || !root.contains(b)) return;
     const d = b.dataset;
-    if ('posted' in d || d.dock === 'posted') markPosted(view);
+    if (d.sch) act(view, d.sch);
+    else if ('posted' in d || d.dock === 'posted') markPosted(view);
     else if ('unpost' in d) unpost(view);
     else if (d.copy) copyPart(view, d.copy);
     else if ('copyAlt' in d) copyAlt(view);

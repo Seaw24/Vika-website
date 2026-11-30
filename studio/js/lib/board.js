@@ -498,55 +498,6 @@ export function facts(mine, all) {
   return out;
 }
 
-// What a manager should look at today: streaks at risk, members quiet for days, posts she marked as posted that the
-// daily read has not found, and seeding accounts with no post for days.
-export function alerts({ rows, team, activity = { assignments: [], events: [], posts: [] }, today, now = Date.now() }) {
-  const out = [];
-  for (const m of team.members) {
-    const mine = rows.filter((r) => r.member.id === m.id);
-    const days = daysOf(mine);
-    const s = streak(days, today);
-    if (s.atRisk && s.current >= 3) out.push({ kind: 'streak', member: m, n: s.current, text: `Chuỗi ${s.current} ngày sẽ mất nếu hôm nay không đăng bài.` });
-    const last = days.at(-1);
-    const quiet = last ? Math.round((Date.parse(today) - Date.parse(last)) / DAY) : null;
-    if (quiet != null && quiet >= 3) out.push({ kind: 'quiet', member: m, n: quiet, text: `${quiet} ngày chưa có bài mới. Bài gần nhất ${last.slice(8)}/${+last.slice(5, 7)}.` });
-  }
-  const found = new Set(activity.posts.map((p) => p.assignment_id));
-  const lastMark = new Map();
-  for (const e of activity.events) if (['posted', 'posted_undo'].includes(e.type) && e.assignment_id) lastMark.set(e.assignment_id, e);
-  for (const [id, e] of lastMark) {
-    if (e.type !== 'posted' || found.has(id) || now - Date.parse(e.at) < 1.5 * DAY) continue;
-    const m = team.members.find((x) => x.id === e.member_id);
-    if (!m) continue;
-    const hours = Math.round((now - Date.parse(e.at)) / 3_600_000);
-    out.push({ kind: 'missing', member: m, n: hours, text: `Đã bấm đăng ${Math.round(hours / 24)} ngày trước, nhưng hệ thống chưa tìm thấy bài trên Threads.` });
-  }
-  // A quiet account of a member who is quiet herself says nothing new, so only her other quiet accounts show.
-  const quietMembers = new Set(out.filter((a) => a.kind === 'quiet').map((a) => a.member.id));
-  for (const a of team.accounts.filter((x) => x.kind === 'card' && x.active !== false && !quietMembers.has(x.member_id))) {
-    const m = team.members.find((x) => x.id === a.member_id);
-    const mine = rows.filter((r) => r.account_id === a.id);
-    const last = mine.at(-1)?.day ?? null;
-    const quiet = last ? Math.round((Date.parse(today) - Date.parse(last)) / DAY) : null;
-    if (m && quiet != null && quiet >= 5) out.push({ kind: 'account', member: m, n: quiet, text: `@${a.handle} ${quiet} ngày chưa có bài.` });
-  }
-  // A card post of the last 7 days whose link sits in a separate comment, or that has none (Nam, 2026-11-21). In a
-  // numbered part of the thread the link reaches 9 to 16 percent of viewers; in a separate comment about 0.5 percent.
-  for (const a of team.accounts.filter((x) => x.kind === 'card')) {
-    const m = team.members.find((x) => x.id === a.member_id);
-    const off = rows.filter((r) => r.account_id === a.id && !r.creative && Date.parse(today) - Date.parse(r.day) < 7 * DAY
-      && ['separate', 'missing'].includes(r.linkPlace));
-    if (!m || !off.length) continue;
-    const sep = off.filter((r) => r.linkPlace === 'separate').length;
-    const none = off.length - sep;
-    const what = [sep && `${sep} bài để link ở bình luận riêng`, none && `${none} bài không có link`].filter(Boolean).join(', ');
-    out.push({ kind: 'link', member: m, n: off.length,
-      text: `@${a.handle}: ${what} trong 7 ngày qua. Để link ở phần cuối thread (như 3/3) thì người xem thấy link nhiều hơn khoảng 20 lần.` });
-  }
-  const order = { missing: 0, link: 1, streak: 2, quiet: 3, account: 4 };
-  return out.sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n);
-}
-
 // One posting grid per member: the last n days, each with its post count and views.
 export function calendar(rows, today, n = 42) {
   const end = addDays(mondayOf(today), 6);

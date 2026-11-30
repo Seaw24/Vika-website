@@ -207,6 +207,12 @@ export async function loadCardPosts(cardIds) {
     () => inChunks(cardIds, (part) => supabase.from('posts').select('*').in('card_id', part).order('id')));
 }
 
+// One card on its own, for a card she reads before she holds it.
+export async function loadCard(id) {
+  const rows = must(await supabase.from('cards').select('*').eq('id', id).limit(1));
+  return rows[0] ?? null;
+}
+
 export async function loadAssignment(id) {
   const rows = must(await supabase.from('assignments').select(ASSIGNMENT).eq('id', id).limit(1));
   return rows[0] ?? null;
@@ -421,7 +427,7 @@ export function isAdmin() {
   });
 }
 
-// A manager (Nam and Thái Hà, Nam 2026-11-03) sees Bảng vàng's Cần để ý. The flag is app_metadata.studio_manager,
+// A manager (Nam and Thái Hà, Nam 2026-11-03) may set daily targets. The flag is app_metadata.studio_manager,
 // apart from studio_admin, which only lets a member add people.
 export function isManager() {
   return cached(`manager.${email}`, 10 * 60_000, async () => {
@@ -601,4 +607,26 @@ export async function dropTikTokEdit(id) {
   readCache.delete('tiktok');
   sweepEdits(id);
   return row;
+}
+
+/* ---------- Đăng thẳng và hẹn giờ trên Threads (Nam, 2026-11-30; migration threads_posting) ---------- */
+
+// Which accounts are connected, without any token. Before the migration the screens run as they did.
+export function loadThreadsAccounts() {
+  return cached('threadsAccounts', 30000, async () => supabase.rpc('threads_accounts').then(({ data, error }) => (error ? [] : data ?? []), () => []));
+}
+export function loadScheduled(memberId) {
+  return cached(`scheduled:${memberId}`, 5000, async () => supabase.from('scheduled_posts').select('*').eq('member_id', memberId)
+    .order('created_at', { ascending: false }).limit(200).then(({ data, error }) => (error ? [] : data ?? []), () => []));
+}
+// connect, disconnect, schedule, update, cancel, retry. Throws an Error whose code the screen words (lib/schedule.js).
+export async function threadsCall(body) {
+  const { data, error } = await supabase.functions.invoke('threads', { body });
+  clearReadCache();
+  if (error) {
+    let code = 'failed';
+    try { code = (await error.context?.json())?.error ?? code; } catch { /* the body was not JSON */ }
+    throw Object.assign(new Error(code), { code });
+  }
+  return data;
 }

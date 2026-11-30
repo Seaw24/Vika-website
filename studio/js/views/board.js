@@ -2,16 +2,16 @@
 // quarter (charts first; folded, it keeps the three tiles that matter most), then one switch: Thi đua (the period's
 // crowns, the leaderboard by XP and everyone's posts in Threads' layout) and Nội dung. Each member's days against her
 // plan, the old Hoạt động tab, sits in Kho bài since 2026-11-04 (Nam): mountTeamWeek draws it under her hero, for every
-// member. Cần lưu ý stays for managers. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
-import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261130a';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261130a';
-import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, alerts, calendar, makeQuests, pendingWork, periodSeries,
-  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261130a';
-import { esc, icon, faceInner, toast } from '../ui.js?v=20261130a';
-import { FOCUS_KEY } from './targets.js?v=20261130a';
-import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261130a';
-import { setPillar } from '../data.js?v=20261130a';
-import { POOL_PILLAR_KEY } from './today.js?v=20261130a';
+// member. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
+import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261130b';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261130b';
+import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, calendar, makeQuests, pendingWork, periodSeries,
+  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261130b';
+import { esc, icon, faceInner, toast } from '../ui.js?v=20261130b';
+import { FOCUS_KEY } from './targets.js?v=20261130b';
+import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261130b';
+import { setPillar } from '../data.js?v=20261130b';
+import { POOL_PILLAR_KEY } from './today.js?v=20261130b';
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('vi-VN');
@@ -682,7 +682,7 @@ function weekBoard(m, s, days) {
 
 // Kho bài's second part (Nam, 2026-11-04): the team's week, one row per member in the same order every week.
 // Arrows step back to earlier weeks and forward up to 4 weeks, where each day shows only the plan; a tap on a day opens
-// it under the table. Cần lưu ý follows, for managers only.
+// it under the table.
 const AHEAD = 4;
 function teamWeekHtml(m, s, first) {
   const p = s.period;
@@ -702,7 +702,7 @@ function teamWeekHtml(m, s, first) {
       ${weekBoard(m, s, days)}
       <p class="bq-foot">Mỗi ô là số bài đã đăng / mục tiêu, tách seeding và sáng tạo. Chạm vào một ngày để xem bài nào đã đăng, bài nào còn thiếu. Bài chờ lần đọc tiếp theo được tính ngay.</p>
       ${rulesHtml(m)}
-    </section>${alertsHtml(m)}</div>`;
+    </section></div>`;
 }
 
 // Draws the team week into host and returns the viewer's day for the hero today.js draws under it.
@@ -787,24 +787,6 @@ function boardHtml(m, s) {
       <li><b>+${XP.beat}</b> khi bài gấp ${BEAT} lần mức xem thông thường của tài khoản</li>
       <li><b>+${XP.hit}</b> khi bài qua ${k(HIT)} lượt xem</li><li><b>+${XP.mega}</b> nữa khi qua ${k(MEGA)}</li></ul>
       <p>Mức xem thông thường là trung vị của tối đa 14 bài gần nhất trên cùng tài khoản. Bảng xếp hạng cập nhật sau mỗi lần đọc Threads, 6 tiếng một lần. Cần đạt 25, 100, 225, 400 XP... để lên các cấp tiếp theo.</p></details>
-  </section>`;
-}
-
-const ALERT = { missing: 'Chưa thấy bài', link: 'Link ngoài thread', target: 'Hôm qua thiếu bài', streak: 'Chuỗi sắp mất', quiet: 'Vắng', account: 'Tài khoản im ắng' };
-function alertsHtml(m) {
-  // Managers only (Nam, 2026-11-04: the team week is for everyone, the reminders are for managers).
-  if (!m.manager) return '';
-  const yesterday = addDays(m.today, -1);
-  const missed = m.members.map((mem) => ({ mem, q: m.quests.day(mem.id, yesterday) })).filter((x) => x.q.status === 'missed')
-    .map(({ mem, q }) => ({ kind: 'target', member: mem, text: `Thiếu ${[q.short.seeding && `${q.short.seeding} seeding`, q.short.creative && `${q.short.creative} sáng tạo`].filter(Boolean).join(' và ')}.` }));
-  const list = [...alerts({ rows: m.rows, team: m.team, activity: m.activity, today: m.today, now: m.now }), ...missed];
-  const order = { missing: 0, link: 1, target: 2, streak: 3, quiet: 4, account: 5 };
-  list.sort((a, b) => order[a.kind] - order[b.kind]);
-  return `<section class="bv-panel bv-alerts">
-    <header><h2>Cần lưu ý</h2><small>Chỉ quản lý thấy</small></header>
-    ${list.length ? `<ul>${list.map((a) => `<li class="k-${a.kind}"><a href="#/bang-vang/${esc(a.member.id)}">
-      <span class="al-kind">${ALERT[a.kind]}</span><span><b>${esc(firstName(a.member.name))}</b>${esc(a.text)}</span></a></li>`).join('')}</ul>`
-      : '<p class="bv-calm">Chưa có gì cần lưu ý. Mọi người đều đang đăng bài.</p>'}
   </section>`;
 }
 

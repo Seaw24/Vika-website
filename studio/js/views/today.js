@@ -1,16 +1,17 @@
-import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar } from '../data.js?v=20261130a';
-import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261130a';
-import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261130a';
-import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261130a';
+import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261130b';
+import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261130b';
+import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261130b';
+import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261130b';
+import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261130b';
 import { PART_LABEL } from '../lib/edits.js';
 import { appLink, buildCt, fillTemplate, mintCreativeCode } from '../lib/ct.js';
-import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261130a';
-import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261130a';
+import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261130b';
+import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261130b';
 import { settingsFor, isActive, memberR2, postAccounts, linkCode } from './shared.js';
-import { openChat } from './chat.js?v=20261130a';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130a';
+import { openChat } from './chat.js?v=20261130b';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130b';
 // Insights (2026-11-07): a composer bar under the hero, so a member writes the idea the moment it comes.
-import { inlineHtml, wireInline } from './intuitions.js?v=20261130a';
+import { inlineHtml, wireInline } from './intuitions.js?v=20261130b';
 
 const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const VN = 'Asia/Ho_Chi_Minh';
@@ -35,7 +36,15 @@ function whenLabel(at, today) {
 // feed with its bookmark filled, so the same tap gives it back.
 const holdButton = (c, { small = false } = {}) => `<button type="button" class="hold${small ? ' sm' : ''}" data-hold="${esc(c.id)}"${c.held ? ` data-assignment="${esc(c.held)}"` : ''}
   aria-pressed="${Boolean(c.held)}" aria-label="${c.held ? 'Bỏ giữ bài này' : 'Giữ bài này'}">${icon('bookmark')}${small ? '' : `<span>${c.held ? 'Đang giữ' : 'Giữ bài'}</span>`}</button>`;
-const actsHtml = (c) => `${c.held ? `<a class="btn btn-ink sm fc-open" href="#/bai/${esc(c.held)}">Đăng bài này${icon('right')}</a>` : ''}${holdButton(c)}`;
+function actsHtml(c) {
+  const row = c.held ? feed.mine?.schedules.get(c.held) : null;
+  if (row && row.state !== 'posted') {
+    const text = row.state === 'failed' ? 'Chưa đăng được' : `Đã hẹn ${vnClock(row.publish_at)} ${dayName(row.publish_at).toLowerCase()}`;
+    return `<a class="sch-chip${row.state === 'failed' ? ' bad' : ''}" href="#/bai/${esc(c.held)}">${icon(row.state === 'failed' ? 'info' : 'clock')}${esc(text)}</a>`;
+  }
+  return heldActs(c);
+}
+const heldActs = (c) => `${c.held ? `<a class="btn btn-ink sm fc-open" href="#/bai/${esc(c.held)}">Đăng bài này${icon('right')}</a>` : ''}${holdButton(c)}`;
 const countHtml = (n) => `${icon('bookmark')}<span>Đang giữ <b>${n}/${HOLD_LIMIT}</b></span>`;
 
 // A card she holds and has not posted. She posts it on whichever of her accounts she likes.
@@ -45,6 +54,24 @@ function heldTicket(a, s) {
     <div class="ticket-top"><span class="handle"><span>Đang giữ</span></span>${s?.status === 'missing' ? '<span class="tag warn">Chưa thấy trên Threads</span>' : ''}${holdButton({ id: a.card.id, held: a.id }, { small: true })}</div>
     <a class="ticket-link" href="${href}"><span class="ticket-op">${esc(a.card.op)}</span></a>
     <div class="ticket-foot"><span class="tags">${cardTags(a.card)}</span><span class="acts"><a class="go" href="${href}">Đăng bài này${icon('right')}</a></span></div></article>`;
+}
+
+// Lịch đăng (Nam, 2026-11-30): every post still to go, soonest first, with its time large and in Vietnam time.
+function agendaHtml(ctx, m) {
+  if (!m.agenda.length) return '';
+  const row = (r) => {
+    const card = m.assignments.find((a) => a.id === r.assignment_id)?.card;
+    const handle = ctx.team.accounts.find((x) => x.id === r.account_id)?.handle ?? '';
+    const failed = r.state === 'failed';
+    const sending = !failed && isSending(r);
+    return `<li class="${failed ? 'bad' : sending ? 'now' : ''}"><a href="#/bai/${esc(r.assignment_id)}">
+      <span class="ag-time"><b>${vnClock(r.publish_at)}</b><small>${esc(dayName(r.publish_at))}</small></span>
+      <span class="ag-body"><span class="ag-op">${esc(firstLine(card?.op ?? r.op, 70))}</span>
+        <small>@${esc(handle)} · ${esc(dateLine(r.publish_at))}</small></span>
+      <span class="ag-state">${failed ? `<em class="bad" title="${esc(errorText(r.error))}">Chưa đăng được</em>` : sending ? '<em>Đang đăng</em>' : `<em>${esc(countdown(r.publish_at))}</em>`}${icon('right')}</span></a></li>`;
+  };
+  return `<div class="ag"><h3 class="kb-held-h">${icon('clock')}Đã hẹn giờ <span>${m.agenda.length} bài · giờ Việt Nam</span></h3>
+    <p class="ag-sub">Studio tự đăng đúng giờ. Bạn không cần làm gì thêm.</p><ol>${m.agenda.map(row).join('')}</ol></div>`;
 }
 
 /* ---------- The ledger: this week's posts and where the read of Threads stands ---------- */
@@ -152,7 +179,7 @@ async function loadMine(ctx) {
   const cardAccounts = mine.filter((a) => a.kind === 'card');
   const creative = mine.find((a) => a.kind === 'creative' && isActive(a)) ?? null;
   const seeding = cardAccounts.filter(isActive).length;
-  const [assignments, questions] = await Promise.all([loadMyCards(ctx.me.id), loadQuestions(ctx.me.id)]);
+  const [assignments, questions, scheduled] = await Promise.all([loadMyCards(ctx.me.id), loadQuestions(ctx.me.id), loadScheduled(ctx.me.id)]);
   const current = mondayOf(today);
   const ids = assignments.map((a) => a.id);
   const cardIds = [...new Set(assignments.map((a) => a.card.id))];
@@ -179,8 +206,11 @@ async function loadMine(ctx) {
   const stamp = (s) => Date.parse(s.posted_at ?? s.published_at ?? s.at ?? 0);
   ledger.sort((x, y) => rank[x.s.status] - rank[y.s.status] || stamp(y.s) - stamp(x.s));
   const observations = await loadLatestObservations(ledger.filter(({ s }) => s.status === 'confirmed').map(({ s }) => s.post.id));
+  const schedules = liveSchedules(scheduled);
   return {
-    today, current, seeding, creative, questions, assignments, states, observations,
+    today, current, seeding, creative, questions, assignments, states, observations, schedules,
+    // A post that went out in part is already claimed, so the agenda still lists it while it needs her.
+    agenda: upcoming(scheduled).filter((r) => assignments.some((a) => a.id === r.assignment_id)),
     linkFrom: linkSource(ctx, creative),
     holding: remaining(available, states).map((a) => ({ a, s: states.get(a.id) })),
     // Cards she copied or edited: one may be up on Threads already, so giving it back asks first.
@@ -207,15 +237,23 @@ function actsBar(m) {
   </nav>`;
 }
 
+// The cards she holds and has not scheduled. A scheduled card, or one that failed, is listed under Đã hẹn giờ only.
+const unscheduled = (m) => m.holding.filter(({ a }) => !m.agenda.some((r) => r.assignment_id === a.id));
+
 function heroHtml(ctx, m) {
-  const empty = !m.seeding ? 'Thêm một tài khoản seeding trong Cài đặt để giữ và đăng bài. Trước đó bạn vẫn xem và góp ý được mọi bài trong kho chung.'
+  const waiting = unscheduled(m);
+  const scheduled = m.holding.length - waiting.length;
+  const empty = m.holding.length ? 'Mọi bài bạn giữ đều đã hẹn giờ.'
+    : !m.seeding ? 'Thêm một tài khoản seeding trong Cài đặt để giữ và đăng bài. Trước đó bạn vẫn xem và góp ý được mọi bài trong kho chung.'
     : `Chưa giữ bài nào. Bấm dấu giữ trên bài bạn thích trong kho chung, tối đa ${HOLD_LIMIT} bài, rồi mở bài để đăng.`;
   return `${ctx.me.is_demo ? `<p class="notice">${icon('info')}<span>Tài khoản mẫu để thử portal. Bài là nội dung đã chuẩn bị; các tên @vika.demo chưa phải tài khoản Threads thật.</span></p>` : ''}
     <section class="stage today-hero kb-hero" aria-label="Hôm nay của bạn">
       ${actsBar(m)}
       <div id="my-day">${teamCache.day}</div>
-      <div class="kb-held"><h3 class="kb-held-h">Bài bạn đang giữ <span>${m.holding.length}/${HOLD_LIMIT}</span></h3>
-        ${m.holding.length ? `<div class="tickets">${m.holding.map(({ a, s }) => heldTicket(a, s)).join('')}</div>` : `<p class="kb-held-empty">${esc(empty)}</p>`}
+      ${agendaHtml(ctx, m)}
+      <div class="kb-held"><h3 class="kb-held-h">${icon('bookmark')}${m.agenda.length ? 'Đang giữ, chưa hẹn giờ' : 'Bài bạn đang giữ'} <span>${m.agenda.length ? `${waiting.length} bài` : `${m.holding.length}/${HOLD_LIMIT}`}</span></h3>
+        ${scheduled ? `<p class="ag-sub">Giới hạn ${HOLD_LIMIT} bài tính cả bài đã hẹn: bạn đang dùng ${m.holding.length}/${HOLD_LIMIT}.</p>` : ''}
+        ${waiting.length ? `<div class="tickets">${waiting.map(({ a, s }) => heldTicket(a, s)).join('')}</div>` : `<p class="kb-held-empty">${esc(empty)}</p>`}
         <button type="button" class="btn btn-gold sm jump" data-jump>${icon('down')}Xem kho chung</button></div>
     </section>`;
 }
@@ -292,19 +330,19 @@ export const POOL_PILLAR_KEY = 'studio.pool.pillar';
 const filtered = () => feed.filter !== 'all' || Boolean(feed.pillar);
 const feed = { member: null, filter: 'all', pillar: '', cards: [], total: 0, allTotal: 0, done: false, at: 0, token: 0, next: null, mine: null, holdCount: 0, refreshing: null };
 
-// A card keeps what she did to it (c.cut once measured, c.full, c.open, c.showOld), so a feed painted again from
+// A card keeps what she did to it (c.cut once measured, c.open, c.showOld), so a feed painted again from
 // memory has the same heights and main.js lands her on the same card.
 function feedCard(ctx, c, i) {
   const stats = [[shortCount(c.source_likes), 'thích'], [shortCount(c.source_reposts), 'đăng lại']].filter(([v]) => v && v !== '0');
-  const cut = c.cut === true && !c.full;
-  return `<li class="fc${c.full ? ' is-full' : ''}${c.held ? ' is-held' : ''}" data-card="${esc(c.id)}" style="--i:${i}">
+  const cut = c.cut === true;
+  return `<li class="fc${c.held ? ' is-held' : ''}" data-card="${esc(c.id)}" style="--i:${i}">
     <article class="fc-post">
       <div class="fc-top"><span class="tags">${pillarTag(c.pillar ?? null, { edit: `card:${c.id}` })}${cardTags({ ...c, pillar: null })}</span>${c.source_url ? `<a class="fc-src" href="${esc(c.source_url)}" target="_blank" rel="noopener noreferrer">Bài gốc${stats.length ? ` · ${stats.map(([v, l]) => `${v} ${l}`).join(' · ')}` : ''}${icon('out')}</a>` : ''}</div>
       <div class="fc-text${cut ? ' is-cut' : ''}" data-clamp>
         <p class="fc-op">${esc(c.op)}</p>
         ${c.r1 ? `<div class="fc-r1"><span class="fc-lbl">Bình luận 1</span><p>${esc(c.r1)}</p></div>` : ''}
       </div>
-      <button type="button" class="fc-more" data-more${cut ? '' : ' hidden'}>Xem cả bài${icon('down')}</button>
+      <button type="button" class="fc-more" data-more>Mở bài${icon('right')}</button>
       <div class="fc-foot">
         ${c.like_mine ? `<span class="fc-note">${icon('info')}Giống một bài bạn đã đăng tuần này. Vẫn đăng được, tuỳ bạn.</span>` : '<span></span>'}
         <span class="fc-acts" data-acts>${actsHtml(c)}</span>
@@ -348,6 +386,15 @@ function refreshTop(main, ctx) {
     feed.mine = fresh;
     feed.holdCount = fresh.holding.length;
     paintCount(main);
+    // Feed cards follow what changed on a card's page: a card held there, or given back, and its schedule.
+    for (const c of feed.cards) {
+      const now = fresh.holding.find(({ a }) => a.card.id === c.id)?.a.id ?? null;
+      if (!now && !c.held) continue;
+      c.held = now;
+      main.querySelector(`#feed [data-card="${CSS.escape(c.id)}"]`)?.classList.toggle('is-held', Boolean(now));
+      const acts = main.querySelector(`#feed [data-card="${CSS.escape(c.id)}"] [data-acts]`);
+      if (acts) acts.innerHTML = actsHtml(c);
+    }
     const hero = main.querySelector('#today-hero');
     const heroNew = heroHtml(ctx, fresh);
     if (hero && !(before && heroNew === heroHtml(ctx, before))) hero.innerHTML = heroNew;
@@ -373,7 +420,6 @@ function wireFeed(main, ctx, { seeding }) {
         const card = cardOf(li);
         if (card) card.cut = cuts[i];
         li.querySelector('[data-clamp]').classList.toggle('is-cut', cuts[i]);
-        li.querySelector('[data-more]').hidden = !cuts[i];
       });
     });
   }
@@ -496,7 +542,8 @@ function wireFeed(main, ctx, { seeding }) {
   // A card over the limit: the sheet says the limit plainly and lets her swap one of her held cards for it in one tap.
   async function limitSheet(id) {
     await feed.refreshing;
-    const held = feed.mine?.holding ?? [];
+    // A scheduled card cannot be swapped away.
+    const held = (feed.mine?.holding ?? []).filter(({ a }) => !isWaiting(feed.mine.schedules.get(a.id)));
     const choice = await ask(`<h2>Bạn đang giữ đủ ${HOLD_LIMIT} bài</h2>
       <p class="muted small">Mỗi bạn giữ tối đa ${HOLD_LIMIT} bài chưa đăng, để kho còn bài cho cả nhóm. Đăng một bài trước, hoặc đổi một bài dưới đây lấy bài vừa chọn.</p>
       <ol class="limit-list">${held.map(({ a }) => `<li><span class="t">${esc(firstLine(a.card.op, 90))}${feed.mine.started.has(a.id) ? '<span class="tag gold">Đang làm dở</span>' : ''}</span>
@@ -511,6 +558,10 @@ function wireFeed(main, ctx, { seeding }) {
     const id = button.dataset.hold;
     const assignmentId = button.dataset.assignment;
     if (assignmentId) {
+      if (isWaiting(feed.mine?.schedules.get(assignmentId))) {
+        toast('Bài này đã hẹn giờ. Mở bài và huỷ lịch trước.');
+        return;
+      }
       // A card she copied or edited may be up on Threads already: ask before it goes back.
       if (feed.mine?.started.has(assignmentId)) {
         const choice = await ask(`<h2>Bỏ giữ bài bạn đang làm dở?</h2>
@@ -529,16 +580,11 @@ function wireFeed(main, ctx, { seeding }) {
     hold(id, button);
   }
 
-  function expand(button) {
-    const li = button.closest('.fc');
-    const text = li.querySelector('[data-clamp]');
-    text.style.maxHeight = `${text.clientHeight}px`;
-    text.classList.remove('is-cut');
-    requestAnimationFrame(() => { text.style.maxHeight = `${text.scrollHeight}px`; });
-    text.addEventListener('transitionend', () => { text.style.maxHeight = 'none'; li.classList.add('is-full'); }, { once: true });
-    button.hidden = true;
-    const card = cardOf(li);
-    if (card) card.full = true;
+  // One tap goes straight into the card's page (Nam, 2026-11-30), holding nothing: reading is not taking. A card she
+  // already holds opens as hers.
+  function openFull(id) {
+    const c = feed.cards.find((x) => x.id === id);
+    if (c) location.hash = c.held ? `#/bai/${encodeURIComponent(c.held)}` : `#/xem/${encodeURIComponent(c.id)}`;
   }
 
   function setFilter(button) {
@@ -572,10 +618,16 @@ function wireFeed(main, ctx, { seeding }) {
 
   main.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b || !main.contains(b)) return;
+    if (!b) {
+      // A tap on the post itself opens it; a link, the pillar picker or selected text does not.
+      const post = e.target.closest('.fc-post');
+      if (post && list.contains(post) && !e.target.closest('a,select,label,input,textarea') && !String(window.getSelection())) openFull(post.closest('.fc').dataset.card);
+      return;
+    }
+    if (!main.contains(b)) return;
     if (b.dataset.hold) toggleHold(b);
     else if ('holdCount' in b.dataset) main.querySelector('#today-hero').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else if ('more' in b.dataset) expand(b);
+    else if ('more' in b.dataset) openFull(b.closest('.fc').dataset.card);
     else if (b.dataset.filter) setFilter(b);
     else if ('feedRetry' in b.dataset) more();
     else if ('talkToggle' in b.dataset || 'talkOlder' in b.dataset) {
@@ -664,7 +716,7 @@ const teamSkeleton = `<div class="bv-quests kb-team-sk" aria-hidden="true"><span
 async function paintTeam(main, ctx) {
   const host = main.querySelector('#team-week');
   try {
-    const { mountTeamWeek } = await import('./board.js?v=20261130a');
+    const { mountTeamWeek } = await import('./board.js?v=20261130b');
     if (!host.isConnected) return;
     const { day } = await mountTeamWeek(host, ctx, { still: Boolean(teamCache.html) });
     // Her day fills the hero's slot; refreshTop draws the hero again from this copy.

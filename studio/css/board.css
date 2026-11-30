@@ -420,13 +420,6 @@
 .bv-rules ul{display:grid;gap:4px;margin:4px 0 10px}
 .bv-rules li b{display:inline-block;min-width:44px;color:var(--gold-text)}
 
-.bv-alerts ul{display:grid}
-.bv-alerts li+li{border-top:1px solid var(--line)}
-.bv-alerts a{display:grid;gap:4px;padding:12px 0;text-decoration:none;font-size:14px;line-height:1.45}
-.bv-alerts a>span:last-child{color:var(--muted)}
-.bv-alerts a>span:last-child b{color:var(--ink);font-weight:500;margin-right:6px}
-.al-kind{justify-self:start;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sand);color:var(--ink)}
-.k-missing .al-kind,.k-target .al-kind,.k-streak .al-kind{background:var(--warn-bg);color:var(--warn)}
 .bv-calm{font-size:14px;color:var(--muted)}
 
 .bv-fame ol{display:grid}
