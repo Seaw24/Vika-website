@@ -57,10 +57,10 @@
 .sch-offer small{font-size:12.5px;color:var(--muted)}
 
 /* The time sheet */
-.sch-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.sch-quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:16px}
 .sch-quick button{display:grid;justify-items:center;gap:2px;min-height:62px;padding:8px 4px;border-radius:16px;border:1px solid var(--line-2);background:var(--paper);transition:background .2s,border-color .2s,color .2s}
 .sch-quick small{font-size:11.5px;color:var(--muted)}
-.sch-quick b{font-size:19px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sch-quick b{font-size:17px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .sch-quick button[aria-pressed="true"]{background:var(--dark);border-color:var(--dark);color:var(--gold-2)}
 .sch-quick button[aria-pressed="true"] small{color:var(--on-dark-muted)}
 .sch-fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:12px}
@@ -71,7 +71,7 @@
 .sch-summary b{color:var(--ink)}
 .sch-summary.bad{background:var(--warn-bg);color:var(--warn)}
 .sch-others{margin-top:16px}
-.sch-others ul{display:grid;margin-top:6px}
+.sch-others ul{display:grid;grid-template-columns:minmax(0,1fr);margin-top:6px}
 .sch-others li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .sch-others b{flex:none;font-weight:500}
 .sch-others span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
@@ -175,3 +175,8 @@ a.sch-chip{text-decoration:none;min-height:44px;padding:0 18px}
 .cn-mark svg{width:30px;height:30px}
 .cn-result.good .cn-mark{background:var(--ok-bg);color:var(--ok)}
 .cn-result.bad .cn-mark{background:var(--warn-bg);color:var(--warn)}
+
+/* One tap takes the proposed time. */
+.sch .sch-quickgo{width:100%;min-height:62px;font-size:17px}
+.sch-quickgo b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.sch-why{margin-top:-8px;text-align:center;font-size:13px;color:var(--on-dark-muted)}

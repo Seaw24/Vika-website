@@ -1,16 +1,17 @@
-import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard } from '../data.js?v=20261130d';
-import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength } from '../lib/schedule.js?v=20261130d';
-import { scheduleHtml, readyHtml, confirmNow, pickTime } from './publish.js?v=20261130d';
-import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130d';
+import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard, loadTargets } from '../data.js?v=20261130e';
+import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength, suggestTime, vnClock, dayName } from '../lib/schedule.js?v=20261130e';
+import { scheduleHtml, readyHtml, confirmNow, pickTime } from './publish.js?v=20261130e';
+import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130e';
+import { targetOn } from '../lib/board.js?v=20261130e';
 import { appLink, buildCt, replyText } from '../lib/ct.js';
 import { ENGINE_LABEL, PULL_LABEL, isEdited } from '../lib/edits.js';
 import { pendingCards } from '../lib/chat.js';
-import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130d';
+import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130e';
 import { memberR2, postAccounts, linkCode } from './shared.js';
 import { SKIP_REASONS } from '../lib/feedback.js';
-import { takeMessage } from '../lib/feed.js?v=20261130d';
-import { liveNotes } from '../lib/feed.js?v=20261130d';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130d';
+import { takeMessage } from '../lib/feed.js?v=20261130e';
+import { liveNotes } from '../lib/feed.js?v=20261130e';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130e';
 
 const THREADS_LIMIT = 500;
 const THREADS_URL = 'https://www.threads.com/';
@@ -36,9 +37,9 @@ export async function renderCard(main, ctx, assignmentId, cardId = null) {
   ctx.jotCard = { id: a.card.id, op: a.card.op };
   // A card she has not held has no assignment yet, so nothing is asked for one: the stand-in id is not a real one.
   const held = cardId ? [] : [a.id];
-  const [events, posts, notes, today, connected, scheduled] = await Promise.all([loadEvents(held), loadPosts(held), loadComments([a.card.id]),
+  const [events, posts, notes, today, connected, scheduled, targets] = await Promise.all([loadEvents(held), loadPosts(held), loadComments([a.card.id]),
     mine ? loadPostedSince(a.member_id, new Date(`${vnDate()}T00:00:00+07:00`).toISOString()).catch(() => []) : [],
-    loadThreadsAccounts(), loadScheduled(a.member_id)]);
+    loadThreadsAccounts(), loadScheduled(a.member_id), loadTargets().catch(() => [])]);
   threads.set(a.card.id, liveNotes(notes));
   const view = {
     main,
@@ -55,6 +56,9 @@ export async function renderCard(main, ctx, assignmentId, cardId = null) {
     tab: 'why',
     connected,
     scheduled,
+    targets,
+    // The cards she already posted today, for how much today still owes.
+    doneToday: [...new Map(today.map((e) => [e.assignment_id, e.type])).entries()].filter(([, type]) => type === 'posted').map(([id]) => id),
     // Text she changed on a scheduled card and has not saved into the schedule.
     typed: {},
     answered: new Set(events.filter((e) => e.type === 'answered' && ['edit', 'chat'].includes(e.payload?.kind)).map((e) => e.payload.part)),
@@ -102,6 +106,17 @@ function ensureHeld(view) {
   return view.holding;
 }
 
+// The time Studio proposes for this card (lib/schedule.js suggestTime), so one tap can schedule it.
+const suggestion = (view) => suggestTime({ rows: view.scheduled, accountId: view.linkAccount?.id, assignmentId: view.a.id, done: view.doneToday,
+  target: (day) => targetOn(view.targets, view.ctx.team.accounts, view.a.member_id, day).seeding });
+
+// Done with a card, she goes back where she came from, at the same place on it (Nam, 2026-11-30): the pool, her held
+// cards, wherever that was. A card opened from a bare link goes to Kho bài.
+function goBack(view) {
+  if (!view.root.isConnected) return;
+  if (view.ctx.cameFrom) history.back(); else location.hash = '#/';
+}
+
 const sched = (view) => liveSchedules(view.scheduled).get(view.a.id) ?? null;
 const canPublish = (view) => view.mine && !view.post && !view.released && !isClaimed(view) && view.linkAccount
   && connection(view.connected, view.linkAccount) === 'connected';
@@ -121,7 +136,11 @@ function startAccount(view, today) {
   for (const e of today) if (e.assignment_id !== view.a.id) last.set(e.assignment_id, e);
   const used = new Map();
   for (const e of last.values()) if (e.type === 'posted' && e.account_id) used.set(e.account_id, (used.get(e.account_id) ?? 0) + 1);
-  return [...view.accounts].sort((x, y) => (used.get(x.id) ?? 0) - (used.get(y.id) ?? 0))[0] ?? view.home;
+  // A post waiting in the schedule for today fills its account too.
+  for (const r of view.scheduled) if (isWaiting(r) && vnDate(new Date(r.publish_at)) === vnDate()) used.set(r.account_id, (used.get(r.account_id) ?? 0) + 1);
+  // A connected account comes first, so one tap can post; among them the least used today.
+  const off = (x) => (connection(view.connected, x) === 'connected' ? 0 : 1);
+  return [...view.accounts].sort((x, y) => off(x) - off(y) || (used.get(x.id) ?? 0) - (used.get(y.id) ?? 0))[0] ?? view.home;
 }
 
 // The card's link: the posted one, else the one already issued for the chosen account, else a new one from that
@@ -230,7 +249,7 @@ function pickBlock(view) {
   const k = claim(view);
   const row = sched(view);
   if (row) return scheduleHtml(row, view.ctx.team.accounts.find((x) => x.id === row.account_id)?.handle ?? '', { dirty: dirty(view) });
-  if (canPublish(view)) return readyHtml(view.linkAccount.handle, view.accounts.length > 1 ? chooser(view) : '', { held: !view.unheld });
+  if (canPublish(view)) return readyHtml(view.linkAccount.handle, view.accounts.length > 1 ? chooser(view) : '', { held: !view.unheld, suggest: suggestion(view) });
   if (view.post) {
     return `<section class="pick" id="pick"><div class="posted-banner">${icon('check')}<span>Đã đăng trên <b>@${esc(postedOn(view)?.handle ?? '')}</b>. Lần đọc Threads đã xác nhận bài này.</span></div></section>`;
   }
@@ -271,12 +290,13 @@ function introHtml(view) {
 function dockInner(view, next) {
   const label = PARTS.find(([p]) => p === next)?.[1];
   const row = sched(view);
+  const quick = !row && canPublish(view) ? suggestion(view) : null;
   const done = (ico, text) => `<span class="done-msg">${icon(ico)}<span>${text}</span></span>`;
   const act = row?.state === 'posted' ? done('check', 'Đã đăng lên Threads')
     : row?.state === 'failed' ? done('info', 'Chưa đăng được')
     : row && isSending(row) ? done('send', 'Đang đăng…')
     : row ? done('clock', `Đã hẹn ${esc(whenLine(row.publish_at))}`)
-    : canPublish(view) ? `<button class="btn btn-gold main-act" data-sch="new">${icon('clock')}<span>Hẹn giờ</span></button><button class="btn btn-ghost" data-sch="now-new">Đăng ngay</button>`
+    : quick ? `<button class="btn btn-gold main-act" data-sch="quick" data-at="${quick.iso}">${icon('check')}<span>Hẹn ${vnClock(quick.iso)} ${esc(dayName(quick.iso).toLowerCase())}</span></button><button class="btn btn-ghost" data-sch="new">Giờ khác</button>`
     : view.post ? `<span class="done-msg">${icon('check')}<span>Bài đã đăng</span></span>`
     : isClaimed(view) ? `<span class="done-msg">${icon('check')}<span>Đã đăng · chờ xác nhận</span></span>`
     : view.released ? '<span class="done-msg"><span>Bài đã về kho chung</span></span>'
@@ -417,9 +437,9 @@ async function markPosted(view) {
   }
   toast('Đã ghi: đã đăng.');
   // Right after a post is when a member has an idea to keep: Insights asks once a day (views/jot.js).
-  import('./jot.js?v=20261130d').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
+  import('./jot.js?v=20261130e').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
   afterChoice(view);
-  q(view, '#pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  goBack(view);
 }
 
 // A new account gives Bình luận 2 a new link; the copy step opens again until she copies it.
@@ -504,7 +524,7 @@ async function release(view, button) {
     await releaseCard(view.a.id);
     view.released = true;
     toast('Đã bỏ giữ. Bài về kho chung cho cả nhóm.');
-    location.hash = '#/';
+    goBack(view);
   } catch (error) { console.error(error); toast('Chưa trả được. Thử lại nhé.'); button.disabled = false; }
 }
 
@@ -563,19 +583,21 @@ async function send(view, body, said) {
   }
 }
 
-async function act(view, what) {
+async function act(view, what, asked = null) {
   const row = sched(view);
   const account = view.linkAccount;
-  if (what === 'new' || what === 'now-new') {
+  if (what === 'new' || what === 'now-new' || what === 'quick') {
     if (!canPublish(view)) return;
     const texts = textsNow(view);
-    const at = what === 'new' ? await pickTime({ handle: account.handle, others: othersOn(view, account.id) })
+    // One tap takes the time on the button, unless the page stood open until it passed.
+    const at = what === 'quick' ? (Date.parse(asked) > Date.now() + 60_000 ? asked : suggestion(view).iso)
+      : what === 'new' ? await pickTime({ handle: account.handle, suggested: suggestion(view).iso, others: othersOn(view, account.id) })
       : (await confirmNow(account.handle, texts.op)) && 'now';
     if (!at || !(await ensureHeld(view))) return;
     await recordEdits(view, texts);
     await send(view, { action: 'schedule', client_id: crypto.randomUUID(), assignment_id: view.a.id, account_id: account.id, ...texts,
-      ct: ctOf(view), publish_at: at === 'now' ? null : at }, at === 'now' ? 'Studio đang đăng bài.' : `Đã hẹn ${whenLine(at)}.`);
-    q(view, '#pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      ct: ctOf(view), publish_at: at === 'now' ? null : at }, at === 'now' ? 'Studio đang đăng bài.' : `Đã hẹn ${whenLine(at)}.`)
+      .then((sent) => { if (sent) goBack(view); });
   } else if (!row) {
     return;
   } else if (what === 'save') {
@@ -584,10 +606,11 @@ async function act(view, what) {
     await send(view, { action: 'update', id: row.id, ...texts }, 'Đã lưu vào bài đã hẹn.');
   } else if (what === 'move') {
     const at = await pickTime({ handle: account.handle, current: row.publish_at, others: othersOn(view, row.account_id) });
-    if (at) await send(view, { action: 'update', id: row.id, ...textsNow(view), publish_at: at }, `Đã đổi sang ${whenLine(at)}.`);
+    if (at && await send(view, { action: 'update', id: row.id, ...textsNow(view), publish_at: at }, `Đã đổi sang ${whenLine(at)}.`)) goBack(view);
   } else if (what === 'now') {
     const texts = textsNow(view);
-    if (await confirmNow(account.handle, texts.op)) await send(view, { action: 'update', id: row.id, ...texts, publish_at: new Date().toISOString() }, 'Studio đang đăng bài.');
+    if (await confirmNow(account.handle, texts.op)
+      && await send(view, { action: 'update', id: row.id, ...texts, publish_at: new Date().toISOString() }, 'Studio đang đăng bài.')) goBack(view);
   } else if (what === 'cancel') {
     // The text she had on the schedule stays in the boxes.
     for (const [part] of PARTS) if (row[part] && row[part] !== originals(view)[part]) draftStore.set(draftKey(view, part, account), row[part]);
@@ -670,7 +693,7 @@ function wire(view) {
     const b = e.target.closest('button');
     if (!b || !root.contains(b)) return;
     const d = b.dataset;
-    if (d.sch) act(view, d.sch);
+    if (d.sch) act(view, d.sch, d.at);
     else if ('posted' in d || d.dock === 'posted') markPosted(view);
     else if ('unpost' in d) unpost(view);
     else if (d.copy) copyPart(view, d.copy);

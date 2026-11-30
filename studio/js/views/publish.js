@@ -1,7 +1,7 @@
 // Đăng thẳng và hẹn giờ (Nam, 2026-11-30): the panel at the top of a card, its states, and the two sheets that
 // confirm. The card page (views/card.js) owns the data and the actions; this file draws them.
-import { esc, icon, firstLine } from '../ui.js?v=20261130d';
-import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261130d';
+import { esc, icon, firstLine } from '../ui.js?v=20261130e';
+import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261130e';
 
 const stepsHtml = (row, sending) => {
   const list = parts(row);
@@ -41,10 +41,12 @@ export function scheduleHtml(row, handle, { dirty = false } = {}) {
 }
 
 // A connected account and a card with no schedule: post now or pick a time. pick is the account chooser.
-export function readyHtml(handle, pick, { held = true } = {}) {
+export function readyHtml(handle, pick, { held = true, suggest } = {}) {
   return shell('is-ready', `<div class="sch-top">${badge('ok', 'Đã kết nối')}<span class="sch-count">Không cần sao chép</span></div>
     <p class="sch-big">Đăng thẳng lên <b>@${esc(handle)}</b></p>${pick}
-    <div class="sch-acts main"><button type="button" class="btn btn-gold" data-sch="new">${icon('clock')}Hẹn giờ</button>
+    <button type="button" class="btn btn-gold sch-quickgo" data-sch="quick" data-at="${suggest.iso}">${icon('check')}<span>Hẹn <b>${vnClock(suggest.iso)}</b> ${esc(dayName(suggest.iso).toLowerCase())}</span></button>
+    <p class="sch-why">${esc(suggest.why)} · ${esc(dateLine(suggest.iso))}, giờ Việt Nam</p>
+    <div class="sch-acts main"><button type="button" class="btn btn-ghost" data-sch="new">${icon('clock')}Giờ khác</button>
       <button type="button" class="btn btn-ghost" data-sch="now-new">${icon('send')}Đăng ngay</button></div>
     <p class="sch-note">Studio đăng bài và 2 bình luận. Bạn chỉ cần ghim bình luận 2.</p>
     <div class="sch-foot"><button type="button" class="sch-link" data-posted>Tôi đã đăng tay</button>${held ? '<button type="button" class="sch-link" data-release>Bỏ giữ bài này</button>' : ''}</div>`);
@@ -93,9 +95,9 @@ export function confirmNow(handle, op) {
 }
 
 // Picks a time in Vietnam time. others are the posts already waiting on this account. Resolves an ISO time or null.
-export function pickTime({ handle, current = null, others = [] }) {
+export function pickTime({ handle, current = null, suggested = null, others = [] }) {
   const quick = presets();
-  const start = current ?? quick[0].iso;
+  const start = current ?? suggested ?? quick[0].iso;
   const [hour, minute] = vnClock(start).split(':');
   const options = (list, on) => list.map((x) => `<option value="${x.value ?? x}"${(x.value ?? x) === on ? ' selected' : ''}>${x.label ?? x}</option>`).join('');
   return sheet(`<h2>${current ? 'Đổi giờ đăng' : 'Hẹn giờ đăng'}</h2><p class="small muted">@${esc(handle)} · giờ Việt Nam</p>

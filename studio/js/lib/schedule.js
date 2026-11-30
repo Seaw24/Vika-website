@@ -36,15 +36,16 @@ export function countdown(at, now = Date.now()) {
   return `còn ${days} ngày${hours ? ` ${hours} giờ` : ''}`;
 }
 
-// The four next posting times from fixed Vietnamese slots, at least 10 minutes ahead.
-const SLOTS = ['07:00', '12:00', '20:00', '22:00'];
+// The quick times (Nam, 2026-11-30): the next time each of these comes round in Vietnam, at least 10 minutes ahead,
+// soonest first.
+const SLOTS = ['07:00', '12:30', '16:30', '20:30', '21:30'];
 export function presets(now = Date.now()) {
   const out = [];
-  for (let d = 0; out.length < 4 && d < 3; d += 1) {
+  for (let d = 0; out.length < SLOTS.length && d < 3; d += 1) {
     const day = vnDay(now + d * DAY);
     for (const time of SLOTS) {
       const iso = vnToIso(day, time);
-      if (out.length < 4 && Date.parse(iso) > now + 10 * MINUTE) out.push({ day, time, iso, label: dayName(iso, now) });
+      if (out.length < SLOTS.length && Date.parse(iso) > now + 10 * MINUTE) out.push({ day, time, iso, label: dayName(iso, now) });
     }
   }
   return out;
@@ -58,6 +59,57 @@ export const dayChoices = (now = Date.now()) => Array.from({ length: HORIZON_DAY
 const two = (n) => String(n).padStart(2, '0');
 export const HOURS = Array.from({ length: 24 }, (_, i) => two(i));
 export const MINUTES = Array.from({ length: 60 }, (_, i) => two(i));
+
+/* ---------- The proposed time: one tap should be enough (Nam, 2026-11-30) ---------- */
+
+const GAP = 60 * MINUTE;
+const counted = (r) => ['scheduled', 'publishing', 'posted'].includes(r.state);
+// The last time picked on an account (Nam, 2026-11-30: "just what every last pick is"). A picked time falls on a whole
+// minute; "Đăng ngay" does not. Changing a waiting post's time counts as a new pick.
+const pickedAt = (r) => String((r.state === 'scheduled' && r.updated_at) || r.created_at);
+export function lastPick(rows, accountId) {
+  const row = rows.filter((r) => r.account_id === accountId && counted(r) && Date.parse(r.publish_at) % MINUTE === 0)
+    .sort((a, b) => pickedAt(b).localeCompare(pickedAt(a)))[0];
+  return row ? vnClock(row.publish_at) : null;
+}
+
+// The first day that still lacks posts, today first while her target for it is open (the target is hers, over all her
+// accounts). The time is the account's last pick; when that is taken or past on the day, the next one after it. rows
+// are all her scheduled posts, target(day) her seeding target, done the assignment ids posted today.
+export function suggestTime({ rows = [], accountId, assignmentId = null, target = () => 1, done = [], now = Date.now() }) {
+  const others = rows.filter((r) => r.assignment_id !== assignmentId && counted(r));
+  const days = Array.from({ length: HORIZON_DAYS }, (_, i) => vnDay(now + i * DAY));
+  // With no plan at all, one post a day.
+  const planned = days.slice(0, 7).some((d) => target(d) > 0);
+  const wanted = (day) => (planned ? target(day) : 1);
+  const have = (day) => new Set([...others.filter((r) => vnDay(r.publish_at) === day).map((r) => r.assignment_id),
+    ...(day === days[0] ? done.filter((id) => id !== assignmentId) : [])]).size;
+  const kept = lastPick(rows, accountId);
+  const pool = [...new Set([...SLOTS, ...(kept ? [kept] : [])])].sort();
+  // An hour apart on one account, and never within 15 minutes of her other accounts, so two of them do not post at once.
+  const free = (at, gap = GAP) => at >= now + 10 * MINUTE
+    && others.every((r) => Math.abs(at - Date.parse(r.publish_at)) >= (r.account_id === accountId ? gap : 15 * MINUTE));
+
+  for (const [i, day] of days.entries()) {
+    const need = wanted(day);
+    const n = have(day);
+    if (n >= need) continue;
+    const open = pool.map((time) => Date.parse(vnToIso(day, time))).filter((at) => free(at));
+    let at = (kept ? open.find((x) => vnClock(x) >= kept) : null) ?? open[0];
+    // Today still owes a post but its good times are gone: a quarter of an hour from now.
+    if (at == null && i === 0) {
+      const soon = Math.ceil((now + 15 * MINUTE) / (5 * MINUTE)) * 5 * MINUTE;
+      if (vnDay(soon) === day && free(soon, 20 * MINUTE)) at = soon;
+    }
+    if (at == null) continue;
+    const iso = new Date(at).toISOString();
+    const why = i === 0 ? (n ? `Hôm nay còn thiếu ${need - n} bài` : `Hôm nay cần ${need} bài`)
+      : wanted(days[0]) === 0 ? 'Hôm nay là ngày nghỉ' : have(days[0]) >= wanted(days[0]) ? 'Hôm nay đủ bài rồi' : 'Hôm nay hết giờ trống';
+    return { iso, day, time: vnClock(iso), why };
+  }
+  const iso = vnToIso(vnDay(now + DAY), SLOTS[0]);
+  return { iso, day: vnDay(iso), time: SLOTS[0], why: 'Các ngày tới đã đủ bài' };
+}
 
 export function checkWhen(day, time, now = Date.now()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) return { error: 'bad_time' };
