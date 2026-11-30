@@ -2,40 +2,142 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <title>Vika · Huấn luyện viên AI tại nhà</title>
-  <meta name="description" content="Vika dùng camera điện thoại để đếm rep, hướng dẫn chỉnh form bằng tiếng Việt và lên lộ trình tập tại nhà dành riêng cho bạn.">
-  <meta property="og:title" content="Vika · Huấn luyện viên AI tại nhà">
-  <meta property="og:description" content="Vika dùng camera điện thoại để đếm rep, hướng dẫn chỉnh form bằng tiếng Việt và lên lộ trình tập tại nhà dành riêng cho bạn.">
-  <meta property="og:image" content="https://vikavn.app/favicon.png">
+  <meta name="theme-color" content="#17120e">
+  <title>Vika: HLV AI tập gym tại nhà</title>
+  <meta name="description" content="Camera điện thoại đếm rep và chỉnh form bằng tiếng Việt. Miễn phí trên iPhone.">
+  <!-- Link card for Threads, Facebook, Zalo and Messenger. Width and height let the card show on the first share
+       of each new ?ct= link, before the crawler has downloaded the image. -->
+  <meta property="og:site_name" content="Vika">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://vikavn.app/tai">
+  <meta property="og:title" content="Vika: HLV AI tập gym tại nhà">
+  <meta property="og:description" content="Camera điện thoại đếm rep và chỉnh form bằng tiếng Việt. Miễn phí trên iPhone.">
+  <meta property="og:image" content="https://vikavn.app/tai-og.jpg">
+  <meta property="og:image:secure_url" content="https://vikavn.app/tai-og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Vika, HLV AI tập gym tại nhà trên App Store">
+  <meta property="og:locale" content="vi_VN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Vika: HLV AI tập gym tại nhà">
+  <meta name="twitter:description" content="Camera điện thoại đếm rep và chỉnh form bằng tiếng Việt. Miễn phí trên iPhone.">
+  <meta name="twitter:image" content="https://vikavn.app/tai-og.jpg">
   <link rel="icon" href="/favicon.png">
-  <noscript><meta http-equiv="refresh" content="0;url=https://apps.apple.com/app/id6768359920?pt=128883254"></noscript>
+  <link rel="apple-touch-icon" href="/tai-icon.png">
+  <link rel="preconnect" href="https://hhxlflvnotuedclthpfw.supabase.co">
   <style>
-    html, body { height: 100%; margin: 0; }
-    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-      font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fffaf0; color: #1d1d1f; }
-    img { width: 84px; height: 84px; border-radius: 20px; }
-    p { margin: 0; color: #6b6b70; }
-    a { display: inline-block; padding: 14px 28px; border-radius: 999px; background: #1d1d1f; color: #fff;
-      font-weight: 600; text-decoration: none; }
+    :root { --dark: #17120e; --raised: #221a14; --line: #3a2f24; --paper: #f4eee2; --muted: #cbc1af; --gold: #e5b33a; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center;
+      padding: max(28px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
+      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      color: var(--paper); -webkit-font-smoothing: antialiased;
+      background: radial-gradient(120% 70% at 50% 100%, rgba(229,179,58,.28), rgba(23,18,14,0) 60%), var(--dark);
+    }
+    main { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06);
+      animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
+    h1 { margin: 18px 0 4px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+    .sub { margin: 0; color: var(--muted); font-size: 15px; }
+    .status { margin: 22px 0 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-height: 20px; }
+    .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(229,179,58,.25); border-top-color: var(--gold);
+      animation: spin .8s linear infinite; }
+    .status.idle .spin { display: none; }
+    .cta { margin-top: 16px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+      min-height: 56px; padding: 0 24px; border-radius: 999px; background: var(--gold); color: var(--dark);
+      font-size: 17px; font-weight: 700; text-decoration: none; box-shadow: 0 8px 24px rgba(229,179,58,.28);
+      -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+    .cta:active { transform: scale(.97); }
+    .cta svg { width: 20px; height: 20px; flex: none; }
+    .alt { margin-top: 12px; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+    .facts { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .facts li { padding: 6px 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line);
+      color: var(--muted); font-size: 13px; }
+    .shot { margin-top: 26px; width: 62%; max-width: 230px; aspect-ratio: 720 / 1560; border-radius: 30px; padding: 6px;
+      background: #0b0907; border: 1px solid var(--line); box-shadow: 0 24px 50px rgba(0,0,0,.55); }
+    .shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 24px; }
+    footer { margin-top: auto; padding-top: 22px; color: #8a8072; font-size: 12px; }
+    footer a { color: inherit; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+    @media (prefers-reduced-motion: reduce) { .icon, .spin { animation: none; } }
   </style>
 </head>
 <body>
-  <img src="/favicon.png" alt="Vika">
-  <p>Đang mở App Store…</p>
-  <a id="store" href="https://apps.apple.com/app/id6768359920?pt=128883254">Tải Vika</a>
+  <main>
+    <img class="icon" src="/tai-icon.png" width="96" height="96" alt="Vika">
+    <h1>Vika</h1>
+    <p class="sub">HLV AI tập gym tại nhà</p>
+    <p class="status idle" id="status" aria-live="polite"><span class="spin"></span><span id="status-text">Miễn phí trên iPhone</span></p>
+    <a class="cta" id="store" href="https://apps.apple.com/app/id6768359920?pt=128883254">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>
+      <span>Tải trên App Store</span>
+    </a>
+    <a class="alt" id="alt" href="https://apps.apple.com/app/id6768359920?pt=128883254" hidden>Không mở được? Xem trang App Store</a>
+    <ul class="facts">
+      <li>Camera đếm rep</li>
+      <li>Chỉnh form bằng tiếng Việt</li>
+      <li>Hình ảnh xử lý ngay trên máy</li>
+    </ul>
+    <div class="shot"><img src="/assets/home/app-workout.webp" alt="Vika đếm rep khi tập tại nhà" loading="lazy"></div>
+  </main>
+  <footer><a href="/">vikavn.app</a> · <a href="/privacy.html">Quyền riêng tư</a></footer>
   <script>
-    // Counts one tap for the link code, then opens the App Store with the same code (vika-studio migration
-    // 20261124120000_link_taps). The button stays for a browser that blocks the automatic move.
+    // Counts one tap for the link code (vika-studio migration 20261124120000_link_taps), then opens the App Store
+    // with the same code. Inside Threads, Instagram, Facebook, Zalo or TikTok on an iPhone, an https App Store link
+    // loads Apple's web page in the app's own browser. The itms-apps form asks iOS to open the App Store app
+    // itself. If the App Store does not open within 1.6 s, the page stays with the button and a plain https link.
+    // Android and computers get the page with the button and no automatic move, because Vika is iPhone only.
     (function () {
+      var APP = 'apps.apple.com/app/id6768359920?pt=128883254';
       var m = /[?&]ct=([a-z0-9_]{3,40})(?:&|#|$)/.exec(location.search);
       var ct = m ? m[1] : '';
-      var store = 'https://apps.apple.com/app/id6768359920?pt=128883254' + (ct ? '&ct=' + ct : '');
-      document.getElementById('store').href = store;
+      var q = ct ? '&ct=' + ct : '';
+      var https = 'https://' + APP + q;
+      var ua = navigator.userAgent || '';
+      var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var inAppName = /Barcelona/i.test(ua) ? 'threads' : /Instagram/i.test(ua) ? 'instagram'
+        : /FBAN|FBAV|FB_IAB/i.test(ua) ? 'facebook' : 'other';
+      var inApp = inAppName !== 'other' || /Zalo|TikTok|musical_ly|Line\//i.test(ua);
+      var target = ios && inApp ? 'itms-apps://' + APP + q : https;
+
+      var store = document.getElementById('store');
+      var alt = document.getElementById('alt');
+      var status = document.getElementById('status');
+      var statusText = document.getElementById('status-text');
+      store.href = target;
+      alt.href = https;
+
+      function say(text, busy) {
+        statusText.textContent = text;
+        status.className = busy ? 'status' : 'status idle';
+      }
       var gone = false;
-      function go() { if (gone) return; gone = true; location.replace(store); }
+      function go() {
+        if (gone) return;
+        gone = true;
+        if (!ios) return;
+        location.href = target;
+        // The App Store took over if the page went to the background. If not, show the fallback.
+        setTimeout(function () {
+          if (document.visibilityState === 'visible') {
+            say('Bấm nút bên dưới để mở App Store', false);
+            if (target !== https) alt.hidden = false;
+          }
+        }, 1600);
+      }
+      // Back from the App Store: show the button, not the spinner.
+      document.addEventListener('visibilitychange', function () {
+        if (gone && document.visibilityState === 'visible') say('Miễn phí trên iPhone', false);
+      });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) say('Miễn phí trên iPhone', false); });
+
+      if (ios) say('Đang mở App Store…', true);
       if (ct) {
         try {
           var visitor = null;
@@ -46,15 +148,13 @@
               localStorage.setItem('vika_visitor', visitor);
             }
           } catch (e) { visitor = null; }
-          var ua = navigator.userAgent || '';
-          var inApp = /Barcelona/i.test(ua) ? 'threads' : /Instagram/i.test(ua) ? 'instagram' : /FBAN|FBAV/i.test(ua) ? 'facebook' : 'other';
           fetch('https://hhxlflvnotuedclthpfw.supabase.co/rest/v1/rpc/link_tap', {
             method: 'POST', keepalive: true,
             headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_JcwHTP8hj-D7Cre6UxEG5Q_hLOuDwe_' },
-            body: JSON.stringify({ p_ct: ct, p_visitor: visitor, p_in_app: inApp })
+            body: JSON.stringify({ p_ct: ct, p_visitor: visitor, p_in_app: inAppName })
           }).then(go, go);
         } catch (e) { go(); }
-        setTimeout(go, 800);
+        setTimeout(go, 700);
       } else {
         go();
       }
