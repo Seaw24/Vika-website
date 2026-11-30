@@ -1,7 +1,7 @@
 // Đăng thẳng và hẹn giờ (Nam, 2026-11-30): the panel at the top of a card, its states, and the two sheets that
 // confirm. The card page (views/card.js) owns the data and the actions; this file draws them.
-import { esc, icon, firstLine } from '../ui.js?v=20261130b';
-import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261130b';
+import { esc, icon, firstLine } from '../ui.js?v=20261130d';
+import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261130d';
 
 const stepsHtml = (row, sending) => {
   const list = parts(row);
@@ -63,6 +63,25 @@ function sheet(inner, wire) {
     wire(dialog, done);
     dialog.showModal();
   });
+}
+
+// Before she leaves for Meta's sign-in (Nam, 2026-11-30): it connects whichever Threads account this browser is signed
+// in to, so she checks that first. Resolves true or null.
+export function confirmConnect(handle) {
+  return sheet(`<h2>Bạn sắp kết nối @${esc(handle)}</h2>
+    <ol class="cn-steps"><li><b>1</b><span>Trình duyệt này phải đang đăng nhập Threads bằng <strong>@${esc(handle)}</strong>.</span></li>
+      <li><b>2</b><span>Trang tiếp theo ghi <strong>Continue as ${esc(handle)}</strong> thì bấm. Thấy tên khác thì bấm Cancel.</span></li></ol>
+    <a class="btn btn-line cn-open" href="https://www.threads.com/@${esc(handle)}" target="_blank" rel="noopener noreferrer">Mở Threads để đổi tài khoản${icon('out')}</a>
+    <div class="sch-sheet-acts"><button type="button" class="btn btn-gold" data-yes>${icon('right')}Tiếp tục kết nối</button><button type="button" class="btn btn-line" data-close>Để sau</button></div>`,
+  (dialog, done) => { dialog.querySelector('[data-yes]').onclick = () => done(true); });
+}
+
+// What happened at Meta, said on her return and kept on screen until she closes it.
+export function showConnectResult({ good, title, text }, { signedIn = true } = {}) {
+  return sheet(`<div class="cn-result ${good ? 'good' : 'bad'}"><span class="cn-mark" aria-hidden="true">${icon(good ? 'check' : 'info')}</span>
+    <h2>${esc(title)}</h2><p>${esc(text)}</p>
+    ${signedIn ? '' : '<p class="small muted">Trình duyệt này chưa đăng nhập Studio. Đăng nhập để xem tài khoản trong Cài đặt, hoặc quay lại ứng dụng Studio bạn đang dùng.</p>'}</div>
+    <div class="sch-sheet-acts"><button type="button" class="btn btn-ink" data-close>Đã hiểu</button></div>`, () => {});
 }
 
 // "Đăng ngay" goes public at once, so it asks first. Resolves true or null.

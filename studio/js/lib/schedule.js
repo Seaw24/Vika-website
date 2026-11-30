@@ -83,11 +83,26 @@ export const errorText = (code) => ERRORS[code] ?? (code ? `Threads báo lỗi: 
 // The length as the server and Meta count it: an emoji counts by its UTF-8 bytes (supabase/functions/threads/core.ts).
 export const threadsLength = (text) => [...String(text)].reduce((n, c) => n + (/\p{Extended_Pictographic}/u.test(c) ? new TextEncoder().encode(c).length : 1), 0);
 
-// Connected, needing a new sign-in, or never connected.
-export function connection(accounts, accountId, now = Date.now()) {
-  const row = accounts.find((x) => x.account_id === accountId);
+// Connected, needing a new sign-in, or never connected. A sign-in stands only for the Threads name it was made with:
+// after the Studio handle changes, it would post to the old account, so it counts as ended.
+export function connection(accounts, account, now = Date.now()) {
+  const row = accounts.find((x) => x.account_id === account.id);
   if (!row) return 'none';
-  return row.broken || Date.parse(row.expires_at) <= now ? 'expired' : 'connected';
+  return row.broken || row.username !== account.handle || Date.parse(row.expires_at) <= now ? 'expired' : 'connected';
+}
+export const renamed = (accounts, account) => accounts.some((x) => x.account_id === account.id && x.username !== account.handle);
+
+// What Studio says when Meta's sign-in sends her back, from the address (?threads=ok&want=...).
+export function connectResult(query) {
+  const want = query.get('want');
+  const got = query.get('got');
+  return {
+    ok: { good: true, title: `Đã kết nối @${want}`, text: 'Từ giờ bạn đăng thẳng và hẹn giờ được trên tài khoản này.' },
+    wrong_account: { good: false, title: 'Sai tài khoản, chưa kết nối', text: `Trình duyệt đang đăng nhập @${got}, còn bạn cần @${want}. Đổi tài khoản trên Threads rồi kết nối lại. Chưa có gì được lưu.` },
+    denied: { good: false, title: 'Chưa kết nối', text: 'Bạn chưa cho phép. Bấm Kết nối lại khi sẵn sàng.' },
+    expired: { good: false, title: 'Lần kết nối đã quá hạn', text: 'Mỗi lần kết nối chỉ có 15 phút. Bấm Kết nối Threads lại.' },
+    failed: { good: false, title: 'Chưa kết nối được', text: 'Tài khoản cần được thêm làm Threads Tester, đã chấp nhận lời mời và để công khai.' },
+  }[query.get('threads')] ?? null;
 }
 
 // The one schedule that speaks for a card: the newest row that was not cancelled.

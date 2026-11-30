@@ -163,3 +163,15 @@ a.sch-chip{text-decoration:none;min-height:44px;padding:0 18px}
 
 /* One tap on a pool card opens its page (Nam, 2026-11-30). */
 .fc-post{cursor:pointer}
+
+/* Connecting an account: what to check before Meta's page, and what happened after it. */
+.cn-steps{display:grid;gap:10px;margin-top:16px}
+.cn-steps li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--paper);line-height:1.5}
+.cn-steps b{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--dark);color:var(--gold);font-size:12px}
+.cn-steps strong{font-weight:700}
+.sch-sheet .cn-open{width:100%;margin-top:12px}
+.cn-result{display:grid;justify-items:center;gap:10px;text-align:center}
+.cn-mark{display:grid;place-items:center;width:64px;height:64px;border-radius:50%}
+.cn-mark svg{width:30px;height:30px}
+.cn-result.good .cn-mark{background:var(--ok-bg);color:var(--ok)}
+.cn-result.bad .cn-mark{background:var(--warn-bg);color:var(--warn)}

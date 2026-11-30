@@ -1,16 +1,16 @@
-import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard } from '../data.js?v=20261130b';
-import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength } from '../lib/schedule.js?v=20261130b';
-import { scheduleHtml, readyHtml, confirmNow, pickTime } from './publish.js?v=20261130b';
-import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130b';
+import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard } from '../data.js?v=20261130d';
+import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength } from '../lib/schedule.js?v=20261130d';
+import { scheduleHtml, readyHtml, confirmNow, pickTime } from './publish.js?v=20261130d';
+import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130d';
 import { appLink, buildCt, replyText } from '../lib/ct.js';
 import { ENGINE_LABEL, PULL_LABEL, isEdited } from '../lib/edits.js';
 import { pendingCards } from '../lib/chat.js';
-import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130b';
+import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130d';
 import { memberR2, postAccounts, linkCode } from './shared.js';
 import { SKIP_REASONS } from '../lib/feedback.js';
-import { takeMessage } from '../lib/feed.js?v=20261130b';
-import { liveNotes } from '../lib/feed.js?v=20261130b';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130b';
+import { takeMessage } from '../lib/feed.js?v=20261130d';
+import { liveNotes } from '../lib/feed.js?v=20261130d';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130d';
 
 const THREADS_LIMIT = 500;
 const THREADS_URL = 'https://www.threads.com/';
@@ -34,7 +34,9 @@ export async function renderCard(main, ctx, assignmentId, cardId = null) {
   const mine = a.member_id === ctx.me.id && !a.released_at;
   // A Insights note written from this page carries the card (views/jot.js); main.js clears it on the next page.
   ctx.jotCard = { id: a.card.id, op: a.card.op };
-  const [events, posts, notes, today, connected, scheduled] = await Promise.all([loadEvents([a.id]), loadPosts([a.id]), loadComments([a.card.id]),
+  // A card she has not held has no assignment yet, so nothing is asked for one: the stand-in id is not a real one.
+  const held = cardId ? [] : [a.id];
+  const [events, posts, notes, today, connected, scheduled] = await Promise.all([loadEvents(held), loadPosts(held), loadComments([a.card.id]),
     mine ? loadPostedSince(a.member_id, new Date(`${vnDate()}T00:00:00+07:00`).toISOString()).catch(() => []) : [],
     loadThreadsAccounts(), loadScheduled(a.member_id)]);
   threads.set(a.card.id, liveNotes(notes));
@@ -102,7 +104,7 @@ function ensureHeld(view) {
 
 const sched = (view) => liveSchedules(view.scheduled).get(view.a.id) ?? null;
 const canPublish = (view) => view.mine && !view.post && !view.released && !isClaimed(view) && view.linkAccount
-  && connection(view.connected, view.linkAccount.id) === 'connected';
+  && connection(view.connected, view.linkAccount) === 'connected';
 
 // The account a card starts on: where it was posted, else her last pick on this card, else the account its link was
 // made for, else the account with the fewest posted taps today (the oldest on a tie), so her posts spread over her
@@ -221,7 +223,7 @@ function accountPick(view) {
 const chooser = (view) => `<div class="acct-pick" role="radiogroup" aria-label="Đăng trên tài khoản nào"><span class="acct-pick-l">Đăng trên</span>
   ${view.accounts.map((x) => `<button type="button" role="radio" aria-checked="${x.id === view.linkAccount.id}" data-acct="${esc(x.id)}">@${esc(x.handle)}</button>`).join('')}</div>`;
 // With any account connected, the account is picked in the posting panel at the top, not above Bình luận 2.
-const canChoose = (view) => view.mine && view.accounts.some((x) => connection(view.connected, x.id) === 'connected');
+const canChoose = (view) => view.mine && view.accounts.some((x) => connection(view.connected, x) === 'connected');
 
 // Where the card stands. The daily read finds the post on any of her accounts.
 function pickBlock(view) {
@@ -244,7 +246,7 @@ function pickBlock(view) {
       <button class="linkish" data-unpost>${icon('undo')}Chưa đăng, bỏ đánh dấu</button></div></section>`;
   }
   const missing = k?.status === 'missing';
-  const state = view.linkAccount ? connection(view.connected, view.linkAccount.id) : 'none';
+  const state = view.linkAccount ? connection(view.connected, view.linkAccount) : 'none';
   const offer = view.linkAccount && view.connected ? `<div class="sch-offer">${icon('clock')}<span><b>${state === 'expired' ? `@${esc(view.linkAccount.handle)} cần kết nối lại` : 'Đăng thẳng và hẹn giờ'}</b>
     <small>${state === 'expired' ? 'Kết nối lại để đăng và hẹn giờ.' : `Kết nối @${esc(view.linkAccount.handle)} một lần, khỏi sao chép.`}</small></span><a class="btn btn-ink sm" href="#/cai-dat">Kết nối</a></div>` : '';
   return `<section class="pick" id="pick">${canChoose(view) && view.accounts.length > 1 ? chooser(view) : ''}${offer}${missing ? `<p class="notice warn">${icon('info')}<span>Lần đọc Threads chưa thấy bài này trên tài khoản nào của bạn sau khi bạn đánh dấu đã đăng. Kiểm tra link ở bình luận 2, rồi bấm Đã đăng xong khi bài đã lên.</span></p>` : ''}
@@ -415,7 +417,7 @@ async function markPosted(view) {
   }
   toast('Đã ghi: đã đăng.');
   // Right after a post is when a member has an idea to keep: Insights asks once a day (views/jot.js).
-  import('./jot.js?v=20261130b').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
+  import('./jot.js?v=20261130d').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
   afterChoice(view);
   q(view, '#pick')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }

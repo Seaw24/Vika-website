@@ -1,12 +1,13 @@
-import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261130b';
-import { connection, errorText, isWaiting, vnDay } from '../lib/schedule.js?v=20261130b';
-import { squarePhoto } from '../lib/photo.js?v=20261130b';
-import { addedToast } from '../lib/pool.js?v=20261130b';
+import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261130d';
+import { connection, errorText, isWaiting, renamed, vnDay } from '../lib/schedule.js?v=20261130d';
+import { squarePhoto } from '../lib/photo.js?v=20261130d';
+import { addedToast } from '../lib/pool.js?v=20261130d';
 import { hasLinkSlot, isValidAccountCode, appLink, buildCt } from '../lib/ct.js';
-import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130b';
+import { confirmConnect } from './publish.js?v=20261130d';
+import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130d';
 import { settingsFor, homeAccount, isActive, memberR2, freshCode, linkCode, postAccounts } from './shared.js';
 import { showMemberPanel } from './members-admin.js';
-import { showTargetsPanel } from './targets.js?v=20261130b';
+import { showTargetsPanel } from './targets.js?v=20261130d';
 
 // Cài đặt in four sections, each with its own heading (Nam, 2026-11-04: the page ran as one long column with nothing
 // set apart): Hồ sơ, Tài khoản Threads (one row per account, its link code, edited in place), Bình luận 2 (one text for
@@ -75,9 +76,10 @@ function profile(ctx) {
 // One row per account: its handle, kind and link code; Sửa opens the editor under the row.
 // Kết nối Threads (Nam, 2026-11-30): one sign-in per seeding account lets Studio post and schedule for it.
 function connectLine(ctx, account) {
-  const state = connection(ctx.threads, account.id);
+  const state = connection(ctx.threads, account);
   const until = ctx.threads.find((x) => x.account_id === account.id)?.expires_at;
   const text = state === 'connected' ? `<b>Đã kết nối</b><small>Đăng thẳng và hẹn giờ được. Studio tự gia hạn${until ? `, hạn hiện tại ${vnDay(until).split('-').reverse().join('/')}` : ''}.</small>`
+    : state === 'expired' && renamed(ctx.threads, account) ? '<b>Tên tài khoản đã đổi, cần kết nối lại</b><small>Kết nối cũ không còn dùng được.</small>'
     : state === 'expired' ? '<b>Cần kết nối lại</b><small>Bài hẹn giờ trên tài khoản này sẽ không đăng được.</small>'
     : '<b>Chưa kết nối</b><small>Kết nối để đăng thẳng và hẹn giờ, khỏi sao chép.</small>';
   return `<div class="th-line is-${state}"><span class="th-ic" aria-hidden="true">${icon(state === 'connected' ? 'check' : 'threads')}</span><span class="th-text">${text}</span>
@@ -85,26 +87,10 @@ function connectLine(ctx, account) {
       : `<button type="button" class="btn btn-gold sm" data-th="connect" data-id="${esc(account.id)}">${state === 'expired' ? 'Kết nối lại' : 'Kết nối Threads'}</button>`}</div>`;
 }
 
-const THREADS_RESULT = {
-  ok: (q) => `Đã kết nối @${q.get('want')}.`,
-  wrong_account: (q) => `Trình duyệt đang đăng nhập @${q.get('got')}. Đổi sang @${q.get('want')} trên Threads rồi kết nối lại.`,
-  denied: () => 'Bạn chưa cho phép nên chưa kết nối.',
-  expired: () => 'Lần kết nối đã quá hạn. Bấm Kết nối lại.',
-  failed: () => 'Chưa kết nối được. Tài khoản cần được thêm làm Threads Tester và để công khai.',
-};
-
-// Meta sends her back here with the result in the address; it is said once and taken out of the address.
-function threadsResult() {
-  const query = new URLSearchParams(window.location.search);
-  const say = THREADS_RESULT[query.get('threads')];
-  if (!say) return;
-  toast(say(query));
-  history.replaceState(null, '', `${window.location.pathname}#/cai-dat`);
-}
-
 function wireThreads(main, ctx) {
   main.querySelectorAll('[data-th]').forEach((b) => {
     b.onclick = async () => {
+      if (b.dataset.th === 'connect' && !(await confirmConnect(ctx.team.accounts.find((a) => a.id === b.dataset.id).handle))) return;
       b.disabled = true;
       try {
         const out = await threadsCall({ action: b.dataset.th, account_id: b.dataset.id });
@@ -402,6 +388,7 @@ function wireText(f) {
 function wireRow(ctx, row, main) {
   const f = row.querySelector('form');
   const account = ctx.team.accounts.find((a) => a.id === f.dataset.account);
+  const card = account.kind === 'card';
   const toggle = row.querySelector('[data-open-row]');
   const setOpen = (open) => {
     row.classList.toggle('open', open);
@@ -447,6 +434,11 @@ function wireRow(ctx, row, main) {
     const button = f.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
+      // A post waiting on this account would fail after a rename, so the schedule is cancelled first.
+      if (handleChanged && (await loadScheduled(account.member_id)).some((r) => r.account_id === account.id && isWaiting(r))) {
+        toast(errorText('has_scheduled'));
+        return;
+      }
       if (handleChanged) {
         await saveHandle(account.id, handle);
         account.handle = handle;
@@ -457,6 +449,8 @@ function wireRow(ctx, row, main) {
       row.querySelector('[data-code]').textContent = linkCode(ctx, account);
       toast('Đã lưu.');
       setOpen(false);
+      // The connection line follows the new name.
+      if (handleChanged && card) await renderSettings(main, ctx, '#st-accounts');
     } catch (error) {
       console.error(error);
       toast(failure(error, handleChanged ? 'Tên tài khoản' : 'Mã link'));
@@ -560,7 +554,6 @@ export async function renderSettings(main, ctx, at = null) {
   });
   main.querySelector('#out').onclick = () => signOut();
   wireThreads(main, ctx);
-  threadsResult();
   wireNav(main);
   if (at) main.querySelector(at)?.scrollIntoView({ block: 'start' });
   showTargetsPanel(main.querySelector('[data-slot="targets"]'), ctx);
