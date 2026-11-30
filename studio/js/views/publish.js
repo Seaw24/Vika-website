@@ -1,7 +1,7 @@
 // Đăng thẳng và hẹn giờ (Nam, 2026-11-30): the panel at the top of a card, its states, and the two sheets that
 // confirm. The card page (views/card.js) owns the data and the actions; this file draws them.
-import { esc, icon, firstLine } from '../ui.js?v=20261130e';
-import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261130e';
+import { esc, icon, firstLine } from '../ui.js?v=20261130f';
+import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261130f';
 
 const stepsHtml = (row, sending) => {
   const list = parts(row);
@@ -84,6 +84,18 @@ export function showConnectResult({ good, title, text }, { signedIn = true } = {
     <h2>${esc(title)}</h2><p>${esc(text)}</p>
     ${signedIn ? '' : '<p class="small muted">Trình duyệt này chưa đăng nhập Studio. Đăng nhập để xem tài khoản trong Cài đặt, hoặc quay lại ứng dụng Studio bạn đang dùng.</p>'}</div>
     <div class="sch-sheet-acts"><button type="button" class="btn btn-ink" data-close>Đã hiểu</button></div>`, () => {});
+}
+
+// Something is on its way to the server: a spinner with words over the page, so a wait never looks like a stuck screen
+// and a second tap does nothing (Nam, 2026-11-30). Returns the function that takes it away.
+export function showWait(text) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'wait';
+  dialog.innerHTML = `<span class="spin" aria-hidden="true"></span><p role="status">${esc(text)}</p>`;
+  dialog.addEventListener('cancel', (e) => e.preventDefault());
+  document.body.append(dialog);
+  dialog.showModal();
+  return () => { dialog.close(); dialog.remove(); };
 }
 
 // "Đăng ngay" goes public at once, so it asks first. Resolves true or null.

@@ -1,17 +1,17 @@
-import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard, loadTargets } from '../data.js?v=20261130e';
-import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength, suggestTime, vnClock, dayName } from '../lib/schedule.js?v=20261130e';
-import { scheduleHtml, readyHtml, confirmNow, pickTime } from './publish.js?v=20261130e';
-import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130e';
-import { targetOn } from '../lib/board.js?v=20261130e';
+import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard, loadTargets } from '../data.js?v=20261130f';
+import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength, suggestTime, vnClock, dayName } from '../lib/schedule.js?v=20261130f';
+import { scheduleHtml, readyHtml, confirmNow, pickTime, showWait } from './publish.js?v=20261130f';
+import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261130f';
+import { targetOn } from '../lib/board.js?v=20261130f';
 import { appLink, buildCt, replyText } from '../lib/ct.js';
 import { ENGINE_LABEL, PULL_LABEL, isEdited } from '../lib/edits.js';
 import { pendingCards } from '../lib/chat.js';
-import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130e';
+import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261130f';
 import { memberR2, postAccounts, linkCode } from './shared.js';
 import { SKIP_REASONS } from '../lib/feedback.js';
-import { takeMessage } from '../lib/feed.js?v=20261130e';
-import { liveNotes } from '../lib/feed.js?v=20261130e';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130e';
+import { takeMessage } from '../lib/feed.js?v=20261130f';
+import { liveNotes } from '../lib/feed.js?v=20261130f';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130f';
 
 const THREADS_LIMIT = 500;
 const THREADS_URL = 'https://www.threads.com/';
@@ -68,7 +68,7 @@ export async function renderCard(main, ctx, assignmentId, cardId = null) {
   view.r2 = memberR2(ctx, a.member_id);
   view.home = view.r2?.account ?? null;
   view.accounts = postAccounts(ctx, a.member_id);
-  view.linkAccount = startAccount(view, today);
+  view.linkAccount = startAccount(view);
   // A scheduled card stays on the account it was scheduled for.
   if (sched(view)) view.linkAccount = ctx.team.accounts.find((x) => x.id === sched(view).account_id) ?? view.linkAccount;
   ctx.onLeave = () => askLeave(view);
@@ -122,25 +122,27 @@ const canPublish = (view) => view.mine && !view.post && !view.released && !isCla
   && connection(view.connected, view.linkAccount) === 'connected';
 
 // The account a card starts on: where it was posted, else her last pick on this card, else the account its link was
-// made for, else the account with the fewest posted taps today (the oldest on a tie), so her posts spread over her
-// accounts.
+// made for, else the one she picked last on any card (Nam, 2026-11-30), else a connected one.
 const PICK_KEY = 'studio.cardAccount.';
-function startAccount(view, today) {
+const LAST_KEY = 'studio.lastAccount.';
+function rememberAccount(view, id) {
+  try { localStorage.setItem(LAST_KEY + view.a.member_id, id); } catch { /* storage blocked: her latest schedule still says */ }
+}
+// On this device, her last pick; on another one, the account of her latest schedule.
+function lastAccount(view) {
+  let kept = null;
+  try { kept = localStorage.getItem(LAST_KEY + view.a.member_id); } catch { /* storage blocked */ }
+  const latest = [...view.scheduled].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  return view.accounts.find((x) => x.id === kept) ?? view.accounts.find((x) => x.id === latest?.account_id) ?? null;
+}
+function startAccount(view) {
   const find = (id) => view.accounts.find((x) => x.id === id) ?? null;
   if (view.post) return view.ctx.team.accounts.find((x) => x.id === view.post.account_id) ?? null;
   let kept = null;
   try { kept = localStorage.getItem(PICK_KEY + view.a.id); } catch { /* storage blocked */ }
   const chosen = find(kept) ?? find(issuedLink(view.events, view.a.id)?.account_id);
   if (chosen) return chosen;
-  const last = new Map();
-  for (const e of today) if (e.assignment_id !== view.a.id) last.set(e.assignment_id, e);
-  const used = new Map();
-  for (const e of last.values()) if (e.type === 'posted' && e.account_id) used.set(e.account_id, (used.get(e.account_id) ?? 0) + 1);
-  // A post waiting in the schedule for today fills its account too.
-  for (const r of view.scheduled) if (isWaiting(r) && vnDate(new Date(r.publish_at)) === vnDate()) used.set(r.account_id, (used.get(r.account_id) ?? 0) + 1);
-  // A connected account comes first, so one tap can post; among them the least used today.
-  const off = (x) => (connection(view.connected, x) === 'connected' ? 0 : 1);
-  return [...view.accounts].sort((x, y) => off(x) - off(y) || (used.get(x.id) ?? 0) - (used.get(y.id) ?? 0))[0] ?? view.home;
+  return lastAccount(view) ?? view.accounts.find((x) => connection(view.connected, x) === 'connected') ?? view.accounts[0] ?? view.home;
 }
 
 // The card's link: the posted one, else the one already issued for the chosen account, else a new one from that
@@ -437,7 +439,7 @@ async function markPosted(view) {
   }
   toast('Đã ghi: đã đăng.');
   // Right after a post is when a member has an idea to keep: Insights asks once a day (views/jot.js).
-  import('./jot.js?v=20261130e').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
+  import('./jot.js?v=20261130f').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
   afterChoice(view);
   goBack(view);
 }
@@ -448,6 +450,7 @@ function pickAccount(view, id) {
   if (!account || account.id === view.linkAccount?.id || view.post || isClaimed(view) || sched(view)) return;
   view.linkAccount = account;
   try { localStorage.setItem(PICK_KEY + view.a.id, account.id); } catch { /* storage blocked */ }
+  rememberAccount(view, account.id);
   const li = q(view, '#part-r2');
   const tpl = document.createElement('template');
   tpl.innerHTML = partBlock(view, PARTS[2], 2, originals(view)).trim();
@@ -564,8 +567,9 @@ async function reload(view) {
 }
 
 let busy = false;
-async function send(view, body, said) {
-  if (busy) return false;
+const WAITING = { schedule: 'Đang hẹn giờ…', update: 'Đang lưu…', cancel: 'Đang huỷ lịch…', retry: 'Đang đăng lại…' };
+async function send(view, body, said, stop = showWait(WAITING[body.action])) {
+  if (busy) { stop(); return false; }
   busy = true;
   view.root.querySelectorAll('[data-sch]').forEach((b) => { b.disabled = true; });
   try {
@@ -580,6 +584,7 @@ async function send(view, body, said) {
   } finally {
     busy = false;
     await reload(view).catch((error) => console.error(error));
+    stop();
   }
 }
 
@@ -593,10 +598,14 @@ async function act(view, what, asked = null) {
     const at = what === 'quick' ? (Date.parse(asked) > Date.now() + 60_000 ? asked : suggestion(view).iso)
       : what === 'new' ? await pickTime({ handle: account.handle, suggested: suggestion(view).iso, others: othersOn(view, account.id) })
       : (await confirmNow(account.handle, texts.op)) && 'now';
-    if (!at || !(await ensureHeld(view))) return;
-    await recordEdits(view, texts);
+    if (!at) return;
+    rememberAccount(view, account.id);
+    // The wait shows from the tap: holding the card and saving her edits take a moment too.
+    const stop = showWait(at === 'now' ? 'Đang gửi bài lên Threads…' : 'Đang hẹn giờ…');
+    if (!(await ensureHeld(view))) { stop(); return; }
+    try { await recordEdits(view, texts); } catch (error) { stop(); throw error; }
     await send(view, { action: 'schedule', client_id: crypto.randomUUID(), assignment_id: view.a.id, account_id: account.id, ...texts,
-      ct: ctOf(view), publish_at: at === 'now' ? null : at }, at === 'now' ? 'Studio đang đăng bài.' : `Đã hẹn ${whenLine(at)}.`)
+      ct: ctOf(view), publish_at: at === 'now' ? null : at }, at === 'now' ? 'Studio đang đăng bài.' : `Đã hẹn ${whenLine(at)}.`, stop)
       .then((sent) => { if (sent) goBack(view); });
   } else if (!row) {
     return;

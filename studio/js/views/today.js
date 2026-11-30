@@ -1,17 +1,17 @@
-import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261130e';
-import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261130e';
-import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261130e';
-import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261130e';
-import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261130e';
+import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261130f';
+import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261130f';
+import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261130f';
+import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261130f';
+import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261130f';
 import { PART_LABEL } from '../lib/edits.js';
 import { appLink, buildCt, fillTemplate, mintCreativeCode } from '../lib/ct.js';
-import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261130e';
-import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261130e';
+import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261130f';
+import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261130f';
 import { settingsFor, isActive, memberR2, postAccounts, linkCode } from './shared.js';
-import { openChat } from './chat.js?v=20261130e';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130e';
+import { openChat } from './chat.js?v=20261130f';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130f';
 // Insights (2026-11-07): a composer bar under the hero, so a member writes the idea the moment it comes.
-import { inlineHtml, wireInline } from './intuitions.js?v=20261130e';
+import { inlineHtml, wireInline } from './intuitions.js?v=20261130f';
 
 const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const VN = 'Asia/Ho_Chi_Minh';
@@ -68,7 +68,7 @@ function agendaHtml(ctx, m) {
       <span class="ag-time"><b>${vnClock(r.publish_at)}</b><small>${esc(dayName(r.publish_at))}</small></span>
       <span class="ag-body"><span class="ag-op">${esc(firstLine(card?.op ?? r.op, 70))}</span>
         <small>@${esc(handle)} · ${esc(dateLine(r.publish_at))}</small></span>
-      <span class="ag-state">${failed ? `<em class="bad" title="${esc(errorText(r.error))}">Chưa đăng được</em>` : sending ? '<em>Đang đăng</em>' : `<em>${esc(countdown(r.publish_at))}</em>`}${icon('right')}</span></a></li>`;
+      <span class="ag-state">${failed ? `<em class="bad" title="${esc(errorText(r.error))}">Chưa đăng được</em>` : sending ? '<span class="spin" aria-hidden="true"></span><em>Đang đăng</em>' : `<em>${esc(countdown(r.publish_at))}</em>`}${icon('right')}</span></a></li>`;
   };
   return `<div class="ag"><h3 class="kb-held-h">${icon('clock')}Đã hẹn giờ <span>${m.agenda.length} bài · giờ Việt Nam</span></h3>
     <p class="ag-sub">Studio tự đăng đúng giờ. Bạn không cần làm gì thêm.</p><ol>${m.agenda.map(row).join('')}</ol></div>`;
@@ -716,7 +716,7 @@ const teamSkeleton = `<div class="bv-quests kb-team-sk" aria-hidden="true"><span
 async function paintTeam(main, ctx) {
   const host = main.querySelector('#team-week');
   try {
-    const { mountTeamWeek } = await import('./board.js?v=20261130e');
+    const { mountTeamWeek } = await import('./board.js?v=20261130f');
     if (!host.isConnected) return;
     const { day } = await mountTeamWeek(host, ctx, { still: Boolean(teamCache.html) });
     // Her day fills the hero's slot; refreshTop draws the hero again from this copy.
@@ -764,5 +764,22 @@ export async function renderToday(main, ctx) {
   wireFeed(main, ctx, { seeding: m.seeding });
   paintTeam(main, ctx);
 
-  if (reuse) refreshTop(main, ctx);
+  // Back from a card, the page is painted from memory first; the line says her cards and schedule are still coming.
+  if (reuse) {
+    const hero = main.querySelector('#today-hero');
+    hero.insertAdjacentHTML('beforebegin', '<p class="kb-loading" role="status"><span class="spin" aria-hidden="true"></span>Đang cập nhật bài và lịch đăng…</p>');
+    refreshTop(main, ctx).finally(() => { main.querySelector('.kb-loading')?.remove(); follow(main, ctx); });
+  } else follow(main, ctx);
+}
+
+// While a post is being sent, the page reads again every 5 seconds, so the schedule moves on by itself.
+function follow(main, ctx) {
+  let seen = false;
+  const tick = () => {
+    seen ||= main.isConnected;
+    if (seen && !main.isConnected) return;
+    if (!feed.mine?.agenda.some((r) => r.state !== 'failed' && isSending(r))) return;
+    refreshTop(main, ctx).finally(() => setTimeout(tick, 5000));
+  };
+  setTimeout(tick, 5000);
 }

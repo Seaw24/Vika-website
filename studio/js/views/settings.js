@@ -1,13 +1,13 @@
-import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261130e';
-import { connection, errorText, isWaiting, renamed, vnDay } from '../lib/schedule.js?v=20261130e';
-import { squarePhoto } from '../lib/photo.js?v=20261130e';
-import { addedToast } from '../lib/pool.js?v=20261130e';
+import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261130f';
+import { connection, errorText, isWaiting, renamed, vnDay } from '../lib/schedule.js?v=20261130f';
+import { squarePhoto } from '../lib/photo.js?v=20261130f';
+import { addedToast } from '../lib/pool.js?v=20261130f';
 import { hasLinkSlot, isValidAccountCode, appLink, buildCt } from '../lib/ct.js';
-import { confirmConnect } from './publish.js?v=20261130e';
-import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130e';
+import { confirmConnect, showWait } from './publish.js?v=20261130f';
+import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130f';
 import { settingsFor, homeAccount, isActive, memberR2, freshCode, linkCode, postAccounts } from './shared.js';
 import { showMemberPanel } from './members-admin.js';
-import { showTargetsPanel } from './targets.js?v=20261130e';
+import { showTargetsPanel } from './targets.js?v=20261130f';
 
 // Cài đặt in four sections, each with its own heading (Nam, 2026-11-04: the page ran as one long column with nothing
 // set apart): Hồ sơ, Tài khoản Threads (one row per account, its link code, edited in place), Bình luận 2 (one text for
@@ -92,13 +92,17 @@ function wireThreads(main, ctx) {
     b.onclick = async () => {
       if (b.dataset.th === 'connect' && !(await confirmConnect(ctx.team.accounts.find((a) => a.id === b.dataset.id).handle))) return;
       b.disabled = true;
+      const stop = showWait(b.dataset.th === 'connect' ? 'Đang mở trang kết nối của Meta…' : 'Đang ngắt kết nối…');
       try {
         const out = await threadsCall({ action: b.dataset.th, account_id: b.dataset.id });
-        if (out.url) { window.location.assign(out.url); return; }
+        // The wait stays up while the browser leaves for Meta.
+        if (out.url) { window.addEventListener('pageshow', stop, { once: true }); window.location.assign(out.url); return; }
+        stop();
         toast(b.dataset.th === 'connect' ? 'Đã kết nối.' : 'Đã ngắt kết nối.');
         await renderSettings(main, ctx, '#st-accounts');
       } catch (error) {
         console.error(error);
+        stop();
         toast(errorText(error.code === 'failed' ? null : error.code));
         b.disabled = false;
       }
