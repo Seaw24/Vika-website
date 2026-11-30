@@ -5,7 +5,7 @@
 // Cards per chunk. The next chunk loads while she is still a screen or two above the end.
 export const FEED_CHUNK = 12;
 // Cards one member may hold unposted at once, so the pool stays open to the others.
-export const HOLD_LIMIT = 3;
+export const HOLD_LIMIT = 15;
 
 export const FEED_FILTERS = [['all', 'Tất cả'], ['ask', 'Hỏi'], ['line', 'Một câu'], ['strong', 'Lan mạnh'], ['talked', 'Có góp ý']];
 

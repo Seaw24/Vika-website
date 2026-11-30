@@ -1,16 +1,16 @@
-import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar } from '../data.js?v=20261129a';
-import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261129a';
-import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261129a';
-import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261129a';
+import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar } from '../data.js?v=20261130a';
+import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261130a';
+import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261130a';
+import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261130a';
 import { PART_LABEL } from '../lib/edits.js';
 import { appLink, buildCt, fillTemplate, mintCreativeCode } from '../lib/ct.js';
-import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261129a';
-import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261129a';
+import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261130a';
+import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261130a';
 import { settingsFor, isActive, memberR2, postAccounts, linkCode } from './shared.js';
-import { openChat } from './chat.js?v=20261129a';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261129a';
+import { openChat } from './chat.js?v=20261130a';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261130a';
 // Insights (2026-11-07): a composer bar under the hero, so a member writes the idea the moment it comes.
-import { inlineHtml, wireInline } from './intuitions.js?v=20261129a';
+import { inlineHtml, wireInline } from './intuitions.js?v=20261130a';
 
 const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const VN = 'Asia/Ho_Chi_Minh';
@@ -166,7 +166,7 @@ async function loadMine(ctx) {
   const skipped = skippedIds(events);
   const held = heldIds(assignments, holders, cardPosts);
   // An old copy of a card that someone else posted, or holds in a newer week, is hidden here but still counted by
-  // take_card's limit of 3 (Nam, 2026-11-04: "I can only save two posts"). Give such copies back, so the server counts
+  // take_card's hold limit (Nam, 2026-11-04: "I can only save two posts"). Give such copies back, so the server counts
   // what she sees.
   const dead = [...deadIds(assignments, held, skipped, states)];
   if (dead.length) await Promise.allSettled(dead.map((id) => releaseCard(id)));
@@ -493,7 +493,7 @@ function wireFeed(main, ctx, { seeding }) {
     return true;
   }
 
-  // A fourth card: the sheet says the limit plainly and lets her swap one of her three for it in one tap.
+  // A card over the limit: the sheet says the limit plainly and lets her swap one of her held cards for it in one tap.
   async function limitSheet(id) {
     await feed.refreshing;
     const held = feed.mine?.holding ?? [];
@@ -664,7 +664,7 @@ const teamSkeleton = `<div class="bv-quests kb-team-sk" aria-hidden="true"><span
 async function paintTeam(main, ctx) {
   const host = main.querySelector('#team-week');
   try {
-    const { mountTeamWeek } = await import('./board.js?v=20261129a');
+    const { mountTeamWeek } = await import('./board.js?v=20261130a');
     if (!host.isConnected) return;
     const { day } = await mountTeamWeek(host, ctx, { still: Boolean(teamCache.html) });
     // Her day fills the hero's slot; refreshTop draws the hero again from this copy.

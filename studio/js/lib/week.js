@@ -96,7 +96,7 @@ export function heldIds(assignments, holders, cardPosts = []) {
 }
 
 // Her copies that heldIds hides (someone else posted the card, or holds it in a newer week) and nothing else explains:
-// not skipped, no post or claim. take_card still counts them toward the limit of 3, so Hôm nay gives them back.
+// not skipped, no post or claim. take_card still counts them toward the hold limit, so Hôm nay gives them back.
 export const deadIds = (assignments, held, skipped, states) =>
   new Set(assignments.filter((a) => !held.has(a.id) && !skipped.has(a.id) && !states.has(a.id)).map((a) => a.id));
 
