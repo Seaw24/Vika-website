@@ -1,4 +1,4 @@
-import { pillarTag } from './lib/pillars.js?v=20261130f';
+import { pillarTag } from './lib/pillars.js?v=20261201a';
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]);
 

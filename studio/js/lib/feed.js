@@ -2,6 +2,10 @@
 // A card's content notes are one team thread on the card (Góp ý nội dung). A note never skips the card: it stays in
 // the pool for the others. These are the parts Hôm nay and the card page share.
 
+import { connectRefusal } from './connect.js?v=20261201a';
+// The mock's take_card applies the same connection rule as the database.
+export { unlinkedAccounts } from './connect.js?v=20261201a';
+
 // Cards per chunk. The next chunk loads while she is still a screen or two above the end.
 export const FEED_CHUNK = 12;
 // Cards one member may hold unposted at once, so the pool stays open to the others.
@@ -55,6 +59,7 @@ export function takeMessage(result) {
   switch (result?.error) {
     case 'taken': return `${result.by ?? 'Một bạn khác'} vừa lấy bài này. Chọn bài khác nhé.`;
     case 'limit': return `Bạn đang giữ ${HOLD_LIMIT} bài. Đăng hoặc trả một bài về kho rồi lấy thêm.`;
+    case 'connect': return connectRefusal(result.handles);
     default: return 'Chưa lấy được bài. Thử lại nhé.';
   }
 }

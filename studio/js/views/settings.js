@@ -1,13 +1,13 @@
-import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261130f';
-import { connection, errorText, isWaiting, renamed, vnDay } from '../lib/schedule.js?v=20261130f';
-import { squarePhoto } from '../lib/photo.js?v=20261130f';
-import { addedToast } from '../lib/pool.js?v=20261130f';
+import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261201a';
+import { connection, errorText, isWaiting, needsScopes, renamed, vnDay } from '../lib/schedule.js?v=20261201a';
+import { squarePhoto } from '../lib/photo.js?v=20261201a';
+import { addedToast } from '../lib/pool.js?v=20261201a';
 import { hasLinkSlot, isValidAccountCode, appLink, buildCt } from '../lib/ct.js';
-import { confirmConnect, showWait } from './publish.js?v=20261130f';
-import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261130f';
+import { confirmConnect, showWait } from './publish.js?v=20261201a';
+import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261201a';
 import { settingsFor, homeAccount, isActive, memberR2, freshCode, linkCode, postAccounts } from './shared.js';
 import { showMemberPanel } from './members-admin.js';
-import { showTargetsPanel } from './targets.js?v=20261130f';
+import { showTargetsPanel } from './targets.js?v=20261201a';
 
 // Cài đặt in four sections, each with its own heading (Nam, 2026-11-04: the page ran as one long column with nothing
 // set apart): Hồ sơ, Tài khoản Threads (one row per account, its link code, edited in place), Bình luận 2 (one text for
@@ -80,6 +80,7 @@ function connectLine(ctx, account) {
   const until = ctx.threads.find((x) => x.account_id === account.id)?.expires_at;
   const text = state === 'connected' ? `<b>Đã kết nối</b><small>Đăng thẳng và hẹn giờ được. Studio tự gia hạn${until ? `, hạn hiện tại ${vnDay(until).split('-').reverse().join('/')}` : ''}.</small>`
     : state === 'expired' && renamed(ctx.threads, account) ? '<b>Tên tài khoản đã đổi, cần kết nối lại</b><small>Kết nối cũ không còn dùng được.</small>'
+    : state === 'expired' && needsScopes(ctx.threads, account) ? '<b>Cần kết nối lại một lần</b><small>Để Studio đọc số liệu bài thẳng từ Threads.</small>'
     : state === 'expired' ? '<b>Cần kết nối lại</b><small>Bài hẹn giờ trên tài khoản này sẽ không đăng được.</small>'
     : '<b>Chưa kết nối</b><small>Kết nối để đăng thẳng và hẹn giờ, khỏi sao chép.</small>';
   return `<div class="th-line is-${state}"><span class="th-ic" aria-hidden="true">${icon(state === 'connected' ? 'check' : 'threads')}</span><span class="th-text">${text}</span>
@@ -192,7 +193,7 @@ function adminSection() {
 
 // Adding, retiring or reviving an account can change which seeding account is first. The new first one takes over the
 // Bình luận 2 text she uses now, with its own link code, so the text never changes under her.
-async function keepHome(ctx, memberId, change) {
+export async function keepHome(ctx, memberId, change) {
   const before = memberR2(ctx, memberId);
   await change();
   const after = homeAccount(ctx, memberId);

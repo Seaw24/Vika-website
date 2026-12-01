@@ -192,3 +192,21 @@ dialog.wait p{font-size:15px;font-weight:500}
 .kb-loading{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0;font-size:13.5px;color:var(--muted)}
 .ag a .ag-state .spin{border-color:rgba(23,18,14,.25);border-top-color:var(--dark);width:14px;height:14px;border-width:2px}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+
+/* The connect pop-up on Kho bài (Nam, 2026-12-01): the page under it is blurred until every account is connected or stopped. */
+dialog.gate{max-width:560px}
+dialog.gate::backdrop{background:rgba(23,18,14,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.gate-mark{display:grid;place-items:center;width:48px;height:48px;margin:6px 0 14px;border-radius:16px;background:var(--gold-wash);color:var(--gold-text)}
+.gate-mark svg{width:24px;height:24px}
+.gate-list{list-style:none;margin:18px 0 14px;padding:0;display:grid;gap:10px}
+.gate-row{display:grid;gap:12px;padding:14px 16px;border-radius:18px;background:var(--sand)}
+.gate-acct{display:flex;align-items:center;gap:12px}
+.gate-acct span{display:grid;gap:2px;min-width:0}
+.gate-acct b{font-weight:600;overflow-wrap:anywhere}
+.gate-acct small{font-size:12.5px;color:var(--muted)}
+.gate-acts{display:flex;gap:8px;flex-wrap:wrap}
+.gate-acts .btn{flex:1;min-width:120px}
+.gate-acts .btn svg{width:16px;height:16px;margin-right:6px}
+.gate-confirm{display:grid;gap:10px}
+.gate-confirm[hidden],.gate-acts[hidden]{display:none}
+.gate-confirm p{font-size:13.5px;line-height:1.5}

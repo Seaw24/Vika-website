@@ -140,8 +140,10 @@ export const threadsLength = (text) => [...String(text)].reduce((n, c) => n + (/
 export function connection(accounts, account, now = Date.now()) {
   const row = accounts.find((x) => x.account_id === account.id);
   if (!row) return 'none';
-  return row.broken || row.username !== account.handle || Date.parse(row.expires_at) <= now ? 'expired' : 'connected';
+  // can_read false: a sign-in made before Studio asked for the reading's scopes (Nam, 2026-12-01). Absent in old data.
+  return row.broken || row.username !== account.handle || Date.parse(row.expires_at) <= now || row.can_read === false ? 'expired' : 'connected';
 }
+export const needsScopes = (accounts, account) => accounts.some((x) => x.account_id === account.id && x.can_read === false);
 export const renamed = (accounts, account) => accounts.some((x) => x.account_id === account.id && x.username !== account.handle);
 
 // What Studio says when Meta's sign-in sends her back, from the address (?threads=ok&want=...).

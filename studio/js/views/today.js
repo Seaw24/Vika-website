@@ -1,17 +1,18 @@
-import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261130f';
-import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261130f';
-import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261130f';
-import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261130f';
-import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261130f';
+import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261201a';
+import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261201a';
+import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261201a';
+import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261201a';
+import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261201a';
 import { PART_LABEL } from '../lib/edits.js';
 import { appLink, buildCt, fillTemplate, mintCreativeCode } from '../lib/ct.js';
-import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261130f';
-import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261130f';
+import { connectGate } from './connect-gate.js?v=20261201a';
+import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261201a';
+import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261201a';
 import { settingsFor, isActive, memberR2, postAccounts, linkCode } from './shared.js';
-import { openChat } from './chat.js?v=20261130f';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261130f';
+import { openChat } from './chat.js?v=20261201a';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261201a';
 // Insights (2026-11-07): a composer bar under the hero, so a member writes the idea the moment it comes.
-import { inlineHtml, wireInline } from './intuitions.js?v=20261130f';
+import { inlineHtml, wireInline } from './intuitions.js?v=20261201a';
 
 const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const VN = 'Asia/Ho_Chi_Minh';
@@ -716,7 +717,7 @@ const teamSkeleton = `<div class="bv-quests kb-team-sk" aria-hidden="true"><span
 async function paintTeam(main, ctx) {
   const host = main.querySelector('#team-week');
   try {
-    const { mountTeamWeek } = await import('./board.js?v=20261130f');
+    const { mountTeamWeek } = await import('./board.js?v=20261201a');
     if (!host.isConnected) return;
     const { day } = await mountTeamWeek(host, ctx, { still: Boolean(teamCache.html) });
     // Her day fills the hero's slot; refreshTop draws the hero again from this copy.
@@ -763,6 +764,8 @@ export async function renderToday(main, ctx) {
   wireInline(main.querySelector('.bk-inline'), ctx);
   wireFeed(main, ctx, { seeding: m.seeding });
   paintTeam(main, ctx);
+  // Her slots change when she stops an account, so Kho bài paints again after the pop-up.
+  connectGate(ctx, () => renderToday(main, ctx));
 
   // Back from a card, the page is painted from memory first; the line says her cards and schedule are still coming.
   if (reuse) {
