@@ -1,13 +1,13 @@
-import { loadTeamActivity, loadLatestObservations, loadLatestVersions, loadCopies, loadComments, loadPool } from '../data.js?v=20261201a';
-import { poolNotice } from '../lib/pool.js?v=20261201a';
-import { addDays, mondayOf, vnDate } from '../lib/week.js?v=20261201a';
-import { teamItems, teamWeek, teamWeekIds, postedText } from '../lib/team.js?v=20261201a';
+import { loadTeamActivity, loadLatestObservations, loadLatestVersions, loadCopies, loadComments, loadPool } from '../data.js?v=20261201b';
+import { poolNotice } from '../lib/pool.js?v=20261201b';
+import { addDays, mondayOf, vnDate } from '../lib/week.js?v=20261201b';
+import { teamItems, teamWeek, teamWeekIds, postedText } from '../lib/team.js?v=20261201b';
 import { feedbackRatio, RATIO_DAYS } from '../lib/chat.js';
-import { liveNotes } from '../lib/feed.js?v=20261201a';
+import { liveNotes } from '../lib/feed.js?v=20261201b';
 import { PART_LABEL } from '../lib/edits.js';
-import { esc, icon, face, cardTags } from '../ui.js?v=20261201a';
+import { esc, icon, face, cardTags } from '../ui.js?v=20261201b';
 import { diffHtml } from './shared.js';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261201a';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261201b';
 
 const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const DAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];

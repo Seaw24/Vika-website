@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
-import { currentEmail, loadTeam, flushPending } from './data.js?v=20261201a';
-import { renderSignIn } from './views/signin.js?v=20261201a';
-import { esc, toast, icon, face, setFaces } from './ui.js?v=20261201a';
+import { currentEmail, loadTeam, flushPending } from './data.js?v=20261201b';
+import { renderSignIn } from './views/signin.js?v=20261201b';
+import { esc, toast, icon, face, setFaces } from './ui.js?v=20261201b';
 
 // Threads and TikTok are two separate spaces (Nam, 2026-10-09). Each has its own tabs; a side rail on a computer and
 // a switch in the phone header move between them. Only members Nam lets in (members.tiktok) get the switch and the
@@ -38,19 +38,19 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 // Views load lazily so a failure in one never blocks sign-in.
 const views = {
-  today: () => import('./views/today.js?v=20261201a').then((m) => m.renderToday),
-  card: () => import('./views/card.js?v=20261201a').then((m) => m.renderCard),
-  settings: () => import('./views/settings.js?v=20261201a').then((m) => m.renderSettings),
-  stats: () => import('./views/stats.js?v=20261201a').then((m) => m.renderStats),
-  review: () => import('./views/review.js?v=20261201a').then((m) => m.renderReview),
-  team: () => import('./views/team.js?v=20261201a').then((m) => m.renderTeam),
-  board: () => import('./views/board.js?v=20261201a').then((m) => m.renderBoard),
-  tiktok: () => import('./views/tiktok.js?v=20261201a').then((m) => m.renderTikTok),
-  growth: () => import('./views/growth.js?v=20261201a').then((m) => m.renderGrowth),
-  intuitions: () => import('./views/intuitions.js?v=20261201a').then((m) => m.renderIntuitions),
+  today: () => import('./views/today.js?v=20261201b').then((m) => m.renderToday),
+  card: () => import('./views/card.js?v=20261201b').then((m) => m.renderCard),
+  settings: () => import('./views/settings.js?v=20261201b').then((m) => m.renderSettings),
+  stats: () => import('./views/stats.js?v=20261201b').then((m) => m.renderStats),
+  review: () => import('./views/review.js?v=20261201b').then((m) => m.renderReview),
+  team: () => import('./views/team.js?v=20261201b').then((m) => m.renderTeam),
+  board: () => import('./views/board.js?v=20261201b').then((m) => m.renderBoard),
+  tiktok: () => import('./views/tiktok.js?v=20261201b').then((m) => m.renderTikTok),
+  growth: () => import('./views/growth.js?v=20261201b').then((m) => m.renderGrowth),
+  intuitions: () => import('./views/intuitions.js?v=20261201b').then((m) => m.renderIntuitions),
 };
 // The floating Insights button follows each page; a failure in it never blocks the page.
-const jot = (hash) => import('./views/jot.js?v=20261201a').then((m) => m.syncJot(ctx, hash)).catch((error) => console.error(error));
+const jot = (hash) => import('./views/jot.js?v=20261201b').then((m) => m.syncJot(ctx, hash)).catch((error) => console.error(error));
 
 // The space links remember the last page opened in each space, so switching back lands where she left off.
 const lastIn = { threads: '#/', tiktok: '#/tiktok' };
@@ -86,7 +86,7 @@ function paintPulse() {
   if (!ctx?.me) { pulse.innerHTML = ''; pulseDrawn = false; return; }
   if (pulseDrawn) return;
   pulseDrawn = true;
-  import('./views/growth.js?v=20261201a').then((m) => m.pulseNumbers()).then((p) => {
+  import('./views/growth.js?v=20261201b').then((m) => m.pulseNumbers()).then((p) => {
     if (!p) { pulse.innerHTML = ''; return; }
     const r = 7, c = 2 * Math.PI * r;
     const ring = `<svg class="pu-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="${r}" class="t"/><circle cx="9" cy="9" r="${r}" class="v" stroke-dasharray="${(Math.min(1, p.back) * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 9 9)"/></svg>`;
@@ -350,9 +350,19 @@ async function sayConnectResult() {
   const query = new URLSearchParams(window.location.search);
   if (!query.has('threads')) return;
   history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
-  const [{ connectResult }, { showConnectResult }] = await Promise.all([import('./lib/schedule.js?v=20261201a'), import('./views/publish.js?v=20261201a')]);
+  const [{ connectResult }, { showConnectResult }] = await Promise.all([import('./lib/schedule.js?v=20261201b'), import('./views/publish.js?v=20261201b')]);
   const result = connectResult(query);
-  if (result) await showConnectResult(result, { signedIn: Boolean(await currentEmail()) });
+  if (!result) return;
+  const signedIn = Boolean(await currentEmail());
+  // Signed in, she goes back to Kho bài, where the connect pop-up says the result and shows what is left, so she goes
+  // on with the next account (Nam, 2026-12-01). Meta's answer lands on Cài đặt.
+  if (signedIn && ctx?.me && !ctx.me.is_demo) {
+    const { setGateResult } = await import('./views/connect-gate.js?v=20261201b');
+    setGateResult(result);
+    if ((location.hash || '#/') === '#/') route(); else location.hash = '#/';
+    return;
+  }
+  await showConnectResult(result, { signedIn });
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 8), { passive: true });

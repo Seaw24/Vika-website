@@ -2,9 +2,9 @@
 // A card's content notes are one team thread on the card (Góp ý nội dung). A note never skips the card: it stays in
 // the pool for the others. These are the parts Hôm nay and the card page share.
 
-import { connectRefusal } from './connect.js?v=20261201a';
+import { connectRefusal } from './connect.js?v=20261201b';
 // The mock's take_card applies the same connection rule as the database.
-export { unlinkedAccounts } from './connect.js?v=20261201a';
+export { unlinkedAccounts } from './connect.js?v=20261201b';
 
 // Cards per chunk. The next chunk loads while she is still a screen or two above the end.
 export const FEED_CHUNK = 12;
