@@ -3,15 +3,17 @@
 // crowns, the leaderboard by XP and everyone's posts in Threads' layout) and Nội dung. Each member's days against her
 // plan, the old Hoạt động tab, sits in Kho bài since 2026-11-04 (Nam): mountTeamWeek draws it under her hero, for every
 // member. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
-import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool } from '../data.js?v=20261201c';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261201c';
+import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool, loadTeamScheduled } from '../data.js?v=20261201d';
+import { scheduleBook, coverage, byDay } from '../lib/scheduled.js?v=20261201d';
+import { vnClock, countdown, isSending, errorText } from '../lib/schedule.js?v=20261201d';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261201d';
 import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, calendar, makeQuests, pendingWork, periodSeries,
-  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261201c';
-import { esc, icon, faceInner, toast } from '../ui.js?v=20261201c';
-import { FOCUS_KEY } from './targets.js?v=20261201c';
-import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261201c';
-import { setPillar } from '../data.js?v=20261201c';
-import { POOL_PILLAR_KEY } from './today.js?v=20261201c';
+  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261201d';
+import { esc, icon, faceInner, toast } from '../ui.js?v=20261201d';
+import { FOCUS_KEY } from './targets.js?v=20261201d';
+import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261201d';
+import { setPillar } from '../data.js?v=20261201d';
+import { POOL_PILLAR_KEY } from './today.js?v=20261201d';
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('vi-VN');
@@ -104,8 +106,9 @@ export async function renderBoard(main, ctx, memberId = null, again = false) {
 // Every read Bảng vàng and Kho bài's team week draw from.
 async function loadModel(ctx) {
   // Targets, links and the pool are extras: before migration member_targets the page runs on the default targets.
-  const [data, activity, manager, targets, links, pool] = await Promise.all([loadAnalytics(), loadTeamActivity(),
-    isManager().catch(() => false), loadTargets().catch(() => []), loadCreativeLinks().catch(() => []), loadPool().catch(() => null)]);
+  const [data, activity, manager, targets, links, pool, scheduled] = await Promise.all([loadAnalytics(), loadTeamActivity(),
+    isManager().catch(() => false), loadTargets().catch(() => []), loadCreativeLinks().catch(() => []), loadPool().catch(() => null),
+    loadTeamScheduled().catch(() => [])]);
   const now = Date.now();
   const today = vnDate();
   const members = ctx.team.members.filter((m) => !m.is_demo);
@@ -114,8 +117,10 @@ async function loadModel(ctx) {
     installs: data.installs, links: data.links, taps: data.taps }, now);
   const pending = pendingWork({ events: [...activity.events, ...links], posts: data.posts }, now);
   const quests = makeQuests({ rows, pending, targets, accounts: ctx.team.accounts, today });
+  const sched = scheduleBook(scheduled);
+  const cover = new Map(members.map((mem) => [mem.id, coverage({ book: sched, memberId: mem.id, quest: (d) => quests.day(mem.id, d), today, days: SCHED_DAYS })]));
   return { ctx, rows, members, team, activity, manager, now, today, quests, pool, cards: data.cards, first: rows[0]?.day ?? today,
-    profiles: profiles(rows, members, today, quests) };
+    profiles: profiles(rows, members, today, quests), sched, cover };
 }
 
 /* ---------- Shared pieces ---------- */
@@ -123,12 +128,129 @@ async function loadModel(ctx) {
 // Her photo or her initial inside a ring that fills with her progress through the level, with the level number on it.
 // The parts carry their own classes, so the name's b and i rules around an avatar never reach them (Nam, 2026-11-04:
 // .qw-who b made the disc a flex box and pushed it to the ring's left edge in Hoạt động).
-function avatar(p, size = 44) {
+// tag, when given, sits on the ring's top left: the team week puts her scheduled posts there.
+function avatar(p, size = 44, tag = '') {
   const r = size / 2 - 2.5;
   return `<span class="bv-av" style="--s:${size}px" aria-hidden="true">
     <svg viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="bv-av-track"/>
       <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="bv-av-fill" pathLength="100" stroke-dasharray="${(Math.min(1, p.level.progress) * 100).toFixed(1)} 100" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>
-    <span class="bv-av-in">${faceInner(p.member)}</span><span class="bv-av-lv">${p.level.n}</span></span>`;
+    <span class="bv-av-in">${faceInner(p.member)}</span><span class="bv-av-lv">${p.level.n}</span>${tag}</span>`;
+}
+
+/* ---------- Hẹn giờ: what each member has scheduled (Nam, 2026-12-01) ---------- */
+
+// Days ahead the schedule is checked against her plan, today included: 5 weeks, past the 30 days a post can be
+// scheduled ahead. The profile's strip shows 14 of them and steps a week at a time.
+const SCHED_DAYS = 35;
+const STRIP = 14;
+const LONG_DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+const dayWord = (day, today) => day === today ? 'Hôm nay' : day === addDays(today, 1) ? 'Ngày mai' : LONG_DAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
+const handleOf = (m, accountId) => m.team.accounts.find((a) => a.id === accountId)?.handle ?? '';
+
+// The count on her ring: posts waiting to go out; red when one failed.
+function schedTag(c) {
+  if (!c.waiting && !c.failed) return '';
+  return `<span class="bv-av-sc${c.failed ? ' err' : ''}">${icon('clock')}${c.waiting + c.failed}</span>`;
+}
+
+// One status, in a few words, coloured: ok (3 days or more covered), low, bad (today short or a post failed).
+function reach(c, today) {
+  if (c.failed) return ['bad', `${c.failed} bài hẹn giờ bị lỗi`];
+  if (c.run >= STRIP) return ['ok', `Đủ bài ${STRIP} ngày tới`];
+  if (!c.run) return ['bad', `Hôm nay còn thiếu ${c.days[0].short} bài`];
+  const to = c.until === today ? 'hôm nay' : `${weekday(c.until)} ${dm(c.until)}`;
+  return [c.run >= 3 ? 'ok' : 'low', `Đủ bài tới ${to}`];
+}
+
+// One scheduled post in a day's panel: its time, account and text, and when it goes out.
+function schedItem(m, r) {
+  const when = r.state === 'failed' ? 'Lỗi' : isSending(r, m.now) ? 'Đang đăng' : countdown(r.publish_at, m.now);
+  return `<li class="${r.state === 'failed' ? 'is-fail' : 'is-sched'}"><button type="button" class="qx-open" data-sched="${esc(r.id)}"><span class="qx-text"><b>${icon('clock')}${vnClock(r.publish_at)} · @${esc(handleOf(m, r.account_id))}</b><span>${esc(r.op)}</span></span>
+    <span class="qx-when">${esc(when)}${icon('right')}</span></button></li>`;
+}
+
+// A scheduled post read in full, by anyone (Nam, 2026-12-01: "click in and see it, like the card page, only to
+// observe"): when and where it goes out, its state, the thread as Threads will show it, and why the card was picked.
+// Her own post adds a button to its card page, where she edits it.
+const findSched = (m, id) => {
+  for (const mem of m.members) {
+    const { waiting, failed } = m.sched.of(mem.id);
+    const r = [...waiting, ...failed].find((x) => x.id === id);
+    if (r) return { r, mem };
+  }
+  return null;
+};
+function openSchedSheet(m, id) {
+  const hit = findSched(m, id);
+  if (!hit) return;
+  const { r, mem } = hit;
+  const card = m.cards.find((x) => x.id === r.card_id);
+  const handle = handleOf(m, r.account_id);
+  const bad = r.state === 'failed';
+  const state = bad ? `<span class="ss-st err">${icon('info')}${esc(errorText(r.error))}</span>`
+    : isSending(r, m.now) ? '<span class="ss-st live">Đang đăng</span>' : `<span class="ss-st">Chờ đăng · ${esc(countdown(r.publish_at, m.now))}</span>`;
+  const part = (text, label, last) => text ? `<div class="ss-part${last ? ' last' : ''}"><span class="ss-face" aria-hidden="true">${faceInner(mem)}</span>
+      <div><p class="ss-who"><b>${esc(handle)}</b><small>${label}</small></p><p class="ss-text">${esc(text)}</p></div></div>` : '';
+  const parts = [[r.op, 'Bài đăng'], [r.r1, 'Bình luận 1'], [r.r2, 'Bình luận 2']].filter(([t]) => t);
+  const why = [card?.point_vi && ['Ý chính', card.point_vi], card?.reader_vi && ['Người đọc', card.reader_vi]].filter(Boolean);
+  const own = mem.id === m.ctx.me?.id;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'sheet kb-sheet ss-sheet';
+  dialog.innerHTML = `<div class="sheet-grip"></div><button type="button" class="kb-sheet-x" data-x aria-label="Đóng">${icon('close')}</button>
+    <header class="ss-head"><p class="eyebrow">${esc(firstName(mem.name))} · @${esc(handle)}</p>
+      <h2><span>${vnClock(r.publish_at)}</span>${dayWord(r.day, m.today)} ${dm(r.day)}</h2>${state}</header>
+    <div class="ss-thread">${parts.map(([t, label], i) => part(t, label, i === parts.length - 1)).join('')}</div>
+    ${card ? `<div class="ss-card">${pillarTag(card.pillar ?? null)}${why.map(([k, v]) => `<p><small>${k}</small>${esc(v)}</p>`).join('')}
+      ${card.source_url ? `<a class="linkish" href="${esc(card.source_url)}" target="_blank" rel="noopener">${icon('out')}Bài gốc</a>` : ''}</div>` : ''}
+    ${own ? `<a class="btn btn-gold ss-edit" href="#/bai/${esc(r.assignment_id)}">${icon('pen')}Sửa bài này</a>` : ''}`;
+  document.body.append(dialog);
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.addEventListener('click', (e) => { if (e.target === dialog || e.target.closest('[data-x]') || e.target.closest('.ss-edit')) close(); });
+  dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  dialog.showModal();
+}
+
+// The profile's days (Nam, 2026-12-01: "click each day and see all the activity of that day, move left and right"):
+// the waiting count and one status, 14 day tiles coloured by how full the day is, and the picked day's whole activity
+// under them, as the team week's day panel shows it: posted, waiting for the read, scheduled, failed and missing.
+// Today is picked first. A past day counts every post against the whole plan; a coming day counts scheduled posts
+// against the seeding plan, since only cards can be scheduled.
+const BACK = 35;
+function tileOf(m, id, day) {
+  const q = m.quests.day(id, day);
+  const sc = day >= m.today ? m.sched.on(id, day).length : 0;
+  if (q.status === 'before') return { want: 0, have: 0 };
+  if (day > m.today) return { want: q.target.seeding, have: sc };
+  return { want: q.target.seeding + q.target.creative, have: q.seeding + q.creative + sc };
+}
+function schedPanel(m, id, s = {}) {
+  const c = m.cover.get(id);
+  const { failed } = m.sched.of(id);
+  const [level, status] = reach(c, m.today);
+  const from = Math.min(Math.max(-BACK, s.from ?? -3), SCHED_DAYS - STRIP);
+  const days = Array.from({ length: STRIP }, (_, i) => addDays(m.today, from + i));
+  const pick = s.day ?? m.today;
+  const tiles = days.map((day, i) => {
+    const { want, have } = tileOf(m, id, day);
+    const state = !want ? (have ? 'ok' : 'rest') : have >= want ? 'ok' : have ? 'part' : 'none';
+    const say = `${dayWord(day, m.today)} ${dm(day)}: ${want ? `${have}/${want} bài` : 'ngày nghỉ'}`;
+    return `<li><button type="button" class="sc-d s-${state}${day === m.today ? ' today' : ''}${day < m.today ? ' past' : ''}${day === pick ? ' is-on' : ''}" data-sc-day="${day}" aria-pressed="${day === pick}" style="--i:${i}" title="${esc(say)}" aria-label="${esc(say)}">
+      <small>${day === m.today ? 'Nay' : weekday(day)}</small><b>${+day.slice(8, 10)}</b><em>${want ? `${have}/${want}` : have ? `+${have}` : '–'}</em></button></li>`;
+  }).join('');
+  const range = `${dm(days[0])} – ${dm(days.at(-1))}`;
+  const line = (r) => `<li><button type="button" class="sc-it is-fail" data-sched="${esc(r.id)}" title="${esc(errorText(r.error))}">
+      <span class="sc-time">${vnClock(r.publish_at)}</span><span class="sc-op">${esc(r.op)}</span><span class="sc-acc">${icon('info')}${dm(r.day)}</span><i class="sc-pl" style="--pc:${pillarMeta(m.cards.find((x) => x.id === r.card_id)?.pillar ?? null).color}" aria-hidden="true"></i></button></li>`;
+  return `<section class="bv-panel bv-sched${s.still ? ' is-still' : ''}" aria-labelledby="sc-h">
+    <header><div><h2 id="sc-h">Từng ngày</h2><p class="sc-status l-${level}"><i></i>${esc(status)}</p></div>
+      <p class="sc-total"><b>${c.waiting}</b><small>bài chờ đăng</small></p></header>
+    ${failed.length ? `<section class="sc-g"><h3><span class="sc-bad">Hẹn giờ bị lỗi, cần đăng lại</span></h3><ol>${failed.map(line).join('')}</ol></section>` : ''}
+    <div class="sc-nav"><span>${range}</span>
+      <span class="sc-step"><button type="button" class="icon-btn" data-sc-step="-7" aria-label="Tuần trước"${from > -BACK ? '' : ' disabled'}>${icon('left')}</button>
+        ${from !== -3 ? `<button type="button" class="sc-today" data-sc-today>Hôm nay</button>` : ''}
+        <button type="button" class="icon-btn" data-sc-step="7" aria-label="Tuần sau"${from + STRIP < SCHED_DAYS ? '' : ' disabled'}>${icon('right')}</button></span></div>
+    <ol class="sc-strip" aria-label="Chọn một ngày để xem mọi hoạt động của ngày đó">${tiles}</ol>
+    ${dayDetail(m, id, pick)}
+  </section>`;
 }
 
 // An empty arc draws nothing, since a round cap on a zero-length stroke shows as a dot.
@@ -537,29 +659,40 @@ function dayDetail(m, memberId, day) {
   const item = (r) => `<li><span class="qx-text"><b>@${esc(r.account.handle)} · ${time(r.published_at)} ${linkFlag(r)}</b><span>${esc(r.op)}</span></span>
       ${r.source_url ? `<a href="${esc(r.source_url)}" target="_blank" rel="noopener">${k(r.views)} xem</a>` : ''}</li>`;
   const wait = (w) => `<li class="is-wait"><span class="qx-text"><b>Chờ lần đọc tiếp theo</b><span>${w.kind === 'creative' ? 'Đã tạo link bài sáng tạo' : 'Đã bấm "Đã đăng xong"'}</span></span></li>`;
-  const late = q.status === 'open' ? 'Chưa đăng' : 'Không đăng';
+  const future = q.status === 'future';
+  const late = future ? 'Chưa hẹn' : q.status === 'open' ? 'Chưa đăng' : 'Không đăng';
   const idle = idleAccounts(m, memberId, q);
+  // Scheduled posts still to go out on the day and the ones that failed; a past day has none.
+  const sched = day >= m.today ? m.sched.on(memberId, day) : [];
+  const failed = day >= m.today ? m.sched.of(memberId).failed.filter((r) => r.day === day) : [];
   const lane = ([key, label, cls]) => {
     const got = q[key];
     const want = q.target[key];
-    if (!got && !want) return '';
-    const pips = Array.from({ length: Math.min(12, Math.max(got, want)) }, (_, i) =>
-      `<i class="pip ${i >= want ? 'over' : i < got ? 'on' : 'off'}"></i>`).join('');
-    const slots = Array.from({ length: q.short[key] }, (_, i) => {
-      const account = key === 'seeding' ? idle[i] : null;
-      return `<li class="qx-slot"><span class="qx-text"><b>${late}</b><span>${account ? `@${esc(account.handle)} chưa có bài` : `Một bài ${label.toLowerCase()}`}</span></span></li>`;
+    const sc = key === 'seeding' ? sched.length : 0;
+    if (!got && !want && !sc) return '';
+    const have = got + sc;
+    const pips = Array.from({ length: Math.min(12, Math.max(have, want)) }, (_, i) =>
+      `<i class="pip ${i >= want ? 'over' : i < got ? 'on' : i < have ? 'sched' : 'off'}"></i>`).join('');
+    const slots = Array.from({ length: Math.max(0, q.short[key] - sc) }, (_, i) => {
+      const account = key === 'seeding' && !future ? idle[i] : null;
+      const what = future && key === 'creative' ? 'Bài sáng tạo, tự đăng trong ngày' : account ? `@${esc(account.handle)} chưa có bài` : `Một bài ${label.toLowerCase()}`;
+      return `<li class="qx-slot"><span class="qx-text"><b>${future && key === 'creative' ? 'Kế hoạch' : late}</b><span>${what}</span></span></li>`;
     }).join('');
     const posts = q.posts.filter((r) => r.creative === (key === 'creative')).map(item).join('');
     const waits = q.wait.filter((w) => w.kind === key).map(wait).join('');
-    const state = got > want ? 'over' : got >= want ? 'ok' : q.status === 'open' ? 'todo' : 'short';
-    return `<section class="qx-lane ${cls}"><header>${glyph(cls)}<b>${label}</b><span class="qx-n ${state}">${want ? `${got}/${want}` : `+${got}`}</span>
-      <span class="pips" aria-hidden="true">${pips}</span></header><ul>${posts}${waits}${slots}</ul></section>`;
+    const scs = key === 'seeding' ? [...sched, ...failed].map((r) => schedItem(m, r)).join('') : '';
+    const state = have > want ? 'over' : have >= want ? 'ok' : q.status === 'open' || future ? 'todo' : 'short';
+    const count = want ? `${have}/${want}` : `+${have}`;
+    return `<section class="qx-lane ${cls}"><header>${glyph(cls)}<b>${label}</b><span class="qx-n ${state}">${count}</span>
+      ${sc ? `<span class="qx-sc">${icon('clock')}${sc} hẹn giờ</span>` : ''}<span class="pips" aria-hidden="true">${pips}</span></header><ul>${posts}${waits}${scs}${slots}</ul></section>`;
   };
   const lanes = KINDS.map(lane).join('');
+  const unsched = Math.max(0, q.short.seeding - sched.length);
   const verdict = q.status === 'met' ? `Đủ bài${q.extra ? `, thêm ${q.extra} bài · +${q.extra * XP.extra} XP` : ''}`
     : q.status === 'rest' ? (q.extra ? `Ngày nghỉ, vẫn đăng ${q.extra} bài · +${q.extra * XP.extra} XP` : 'Ngày nghỉ')
-      : q.status === 'before' ? 'Chưa vào nhóm' : q.status === 'future' ? 'Chưa tới'
-        : `${q.status === 'open' ? 'Còn thiếu' : 'Thiếu'} ${kindList(q.short)}`;
+      : q.status === 'before' ? 'Chưa vào nhóm'
+        : future ? (!q.target.seeding ? (sched.length ? `Ngày nghỉ, đã hẹn ${sched.length} bài` : 'Ngày nghỉ seeding') : unsched ? `Còn ${unsched} bài seeding chưa hẹn` : `Đã hẹn đủ ${q.target.seeding} bài seeding`)
+          : `${q.status === 'open' ? 'Còn thiếu' : 'Thiếu'} ${kindList(q.short)}${q.status === 'open' && sched.length ? ` · ${sched.length} bài đã hẹn giờ` : ''}`;
   return `<div class="qx" role="region" aria-label="Bài của ${esc(mem.name)} ngày ${dm(day)}">
     <header>${dayMark(q)}<div><b>${esc(firstName(mem.name))} · ${weekday(day)} ${dm(day)}</b><span class="qx-verdict s-${q.status}">${verdict}</span></div>
       <button type="button" class="qx-close" data-close aria-label="Đóng">${icon('close')}</button></header>
@@ -612,11 +745,22 @@ function needLine(m, x, days) {
 const sumCell = (x) => `<span class="qw-sum" role="cell"><span>${x.of ? `<b>${x.met}</b><small>/${x.of}<span class="qw-unit"> ngày</span></small>` : '<b>–</b>'}</span>${x.extra ? `<em>+${x.extra} bài</em>` : ''}</span>`;
 
 // A day still to come shows its plan in outline, so anyone reads the next days' posts from the table (Nam, 2026-11-04).
-function planCell(mem, q) {
+// Since posts can be scheduled (Nam, 2026-12-01), a coming day's seeding shows scheduled / plan with a clock, gold once
+// covered, and a tap opens the day with its scheduled posts.
+function planCell(m, mem, q, open) {
   const t = q.target;
-  const parts = KINDS.filter(([key]) => t[key]).map(([key, , cls]) => `<span class="kc plan">${glyph(cls)}${t[key]}</span>`).join('');
+  const sc = m.sched.on(mem.id, q.day).length;
+  const seed = t.seeding || sc ? `<span class="kc plan sc ${sc >= t.seeding ? (t.seeding ? 'ok' : 'over') : sc ? 'part' : 'none'}">${icon('clock')}${t.seeding ? `${sc}/${t.seeding}` : `+${sc}`}</span>` : '';
+  // Creative posts are never scheduled, so a coming day shows the seeding chip alone; its panel lists the creative plan.
+  const cre = '';
   const say = t.seeding + t.creative ? `cần ${[t.seeding && `${t.seeding} seeding`, t.creative && `${t.creative} sáng tạo`].filter(Boolean).join(' và ')}` : 'ngày nghỉ';
-  return `<span class="qw-plan" role="img" aria-label="${esc(`${mem.name}, ${weekday(q.day)} ${dm(q.day)}: ${say}`)}"><span class="kcs">${parts || '<span class="kc rest">nghỉ</span>'}</span></span>`;
+  return `<button type="button" class="qw-b qw-plan${open ? ' is-open' : ''}" data-cell="${q.day}" aria-label="${esc(`${mem.name}, ${weekday(q.day)} ${dm(q.day)}: ${say}, đã hẹn giờ ${sc} bài`)}"><span class="kcs">${seed + cre || '<span class="kc rest">nghỉ</span>'}</span></button>`;
+}
+// Today's posts still waiting for their time, under the day's counts.
+function todaySched(m, memberId, q) {
+  if (q.day !== m.today) return '';
+  const n = m.sched.on(memberId, q.day).length;
+  return n ? `<span class="kc sc" title="${n} bài hẹn giờ hôm nay">${icon('clock')}${n}</span>` : '';
 }
 
 // The viewer's day, the top of Kho bài's dark hero above the team week (Nam, 2026-11-04): what today still asks of her,
@@ -669,10 +813,13 @@ function weekBoard(m, s, days) {
       const p = m.profiles.get(x.mem.id);
       return `<div class="qw-row${x.mem.id === m.ctx.me?.id ? ' is-me' : ''}" role="row" data-member="${esc(x.mem.id)}" style="--i:${i}">
         <span class="qw-place" role="cell"></span>
-        <a class="qw-who" role="rowheader" href="#/bang-vang/${esc(x.mem.id)}">${avatar(p, 36)}<span><b>${esc(firstName(x.mem.name))}${flame(p.quest, false, `${p.quest} ngày liền đủ bài`)}</b>${needLine(m, x, days)}</span></a>
-        ${x.qs.map((q) => `<span role="cell" class="qw-c${q.day === m.today ? ' today' : ''}">${q.status === 'future' ? planCell(x.mem, q)
+        <a class="qw-who" role="rowheader" href="#/bang-vang/${esc(x.mem.id)}">${avatar(p, 36, schedTag(m.cover.get(x.mem.id)))}<span><b>${esc(firstName(x.mem.name))}${flame(p.quest, false, `${p.quest} ngày liền đủ bài`)}</b>${needLine(m, x, days)}</span></a>
+        ${x.qs.map((q) => {
+          const isOpen = open?.member === x.mem.id && open.day === q.day;
+          return `<span role="cell" class="qw-c${q.day === m.today ? ' today' : ''}">${q.status === 'future' ? planCell(m, x.mem, q, isOpen)
           : q.status === 'before' ? `<span class="dm s-${q.status}"></span>`
-          : `<button type="button" class="qw-b${open?.member === x.mem.id && open.day === q.day ? ' is-open' : ''}" data-cell="${q.day}" aria-label="${esc(dayText(x.mem, q))}">${dayMark(q)}${dayCounts(q)}</button>`}</span>`).join('')}
+          : `<button type="button" class="qw-b${isOpen ? ' is-open' : ''}" data-cell="${q.day}" aria-label="${esc(dayText(x.mem, q))}">${dayMark(q)}${dayCounts(q)}${todaySched(m, x.mem.id, q)}</button>`}</span>`;
+        }).join('')}
         ${sumCell(x)}
       </div>`;
     }).join('')}
@@ -693,12 +840,12 @@ function teamWeekHtml(m, s, first) {
   const title = current ? 'Tuần này' : ahead && p.from === addDays(mondayOf(m.today), 7) ? 'Tuần tới' : 'Tuần';
   const sample = (status, seeding, extra = 0) => ({ status, target: { seeding: 2, creative: 0 }, seeding, creative: 0, wait: [], extra });
   return `<div class="bv kb-team${first ? '' : ' is-still'}"><section class="bv-quests" aria-labelledby="kb-team-h">
-      <header class="bq-head"><div><p class="eyebrow">Hoạt động · cả nhóm</p><h2 id="kb-team-h">${title} ${periodName(p)}</h2><p class="bq-sub">${ahead ? 'Chưa tới, chỉ hiện kế hoạch của từng người' : 'Ai đã đăng đủ, ai còn thiếu, từng ngày'}</p></div>
+      <header class="bq-head"><div><p class="eyebrow">Hoạt động · cả nhóm</p><h2 id="kb-team-h">${title} ${periodName(p)}</h2><p class="bq-sub">${ahead ? 'Chưa tới: kế hoạch của từng người và bài đã hẹn giờ' : 'Ai đã đăng đủ, ai còn thiếu, ai đã hẹn giờ, từng ngày'}</p></div>
         <div class="kb-team-acts"><span class="kb-team-step"><button type="button" class="icon-btn" data-week="-1" aria-label="Tuần trước">${icon('left')}</button>
           <button type="button" class="icon-btn" data-week="1" aria-label="Tuần sau"${last ? ' disabled' : ''}>${icon('right')}</button></span>
           ${m.manager ? '<a class="bq-set" href="#/cai-dat" data-set-target="*">Đặt mục tiêu</a>' : ''}</div></header>
       <div class="bq-key"><span class="bq-marks"><span>${dayMark(sample('met', 2))}Đủ bài</span><span>${dayMark(sample('missed', 1))}Thiếu bài</span><span>${dayMark(sample('open', 1))}Hôm nay</span><span>${dayMark(sample('met', 3, 1))}Đăng thêm</span></span>
-        <span class="bq-kinds">${KINDS.map(([, label, cls]) => `<span>${glyph(cls)}${label}</span>`).join('')}<span><b class="kc short">0/1</b>còn thiếu</span></span></div>
+        <span class="bq-kinds">${KINDS.map(([, label, cls]) => `<span>${glyph(cls)}${label}</span>`).join('')}<span><b class="kc short">0/1</b>còn thiếu</span><span><b class="kc plan sc ok">${icon('clock')}2/2</b>đã hẹn giờ</span></span></div>
       ${weekBoard(m, s, days)}
       <p class="bq-foot">Mỗi ô là số bài đã đăng / mục tiêu, tách seeding và sáng tạo. Chạm vào một ngày để xem bài nào đã đăng, bài nào còn thiếu. Bài chờ lần đọc tiếp theo được tính ngay.</p>
       ${rulesHtml(m)}
@@ -713,6 +860,8 @@ export async function mountTeamWeek(host, ctx, { still: quiet = false } = {}) {
   const paint = (first = false) => { host.innerHTML = teamWeekHtml(m, s, first); setTargetLinks(host); };
   paint(!quiet);
   host.onclick = (e) => {
+    const post = e.target.closest('[data-sched]');
+    if (post) { openSchedSheet(m, post.dataset.sched); return; }
     const cell = e.target.closest('[data-cell]');
     const step = e.target.closest('[data-week]');
     if (cell) {
@@ -1526,6 +1675,8 @@ function paintProfile(main, m, id, view = { sort: 'views', shown: PAGE, kind: 'a
   const p0 = m.profiles.get(id);
   if (!p0) { main.innerHTML = '<div class="empty"><h2>Không tìm thấy người này</h2><p><a class="linkish" href="#/bang-vang">Về Bảng vàng</a></p></div>'; return; }
   profileViews.set(main, { id, sort, shown, kind });
+  if (!schedViews.has(id)) schedViews.set(id, { from: -3, day: null });
+  const sc = schedViews.get(id);
   const mine = ofKind(p0.rows, kind);
   const all = ofKind(m.rows, kind);
   const mid = (list) => { const v = list.map((r) => r.views).filter((x) => x != null).sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
@@ -1565,6 +1716,7 @@ function paintProfile(main, m, id, view = { sort: 'views', shown: PAGE, kind: 'a
         <span class="pq-sum"><b>${counted.filter((q) => q.status === 'met').length}/${counted.length}</b><small>ngày đủ bài</small>
           ${p.quest ? `${flame(p.quest, false, 'Ngày liền đủ bài')}<small>ngày liền</small>` : ''}</span></div>
     </section>
+    ${schedPanel(m, id, { ...sc, still: !first })}
     <div class="bv-pro-grid">
       <aside class="bv-rail">
         <section class="bv-panel"><header><h2>Studio nhận thấy</h2><small>Dựa trên dữ liệu bài đăng</small></header>
@@ -1587,4 +1739,52 @@ function paintProfile(main, m, id, view = { sort: 'views', shown: PAGE, kind: 'a
   main.querySelector('[data-more]')?.addEventListener('click', () => again({ shown: shown + PAGE }));
   main.querySelectorAll('[data-pro-kind]').forEach((b) => b.addEventListener('click', () => again({ kind: b.dataset.proKind, shown: PAGE })));
   wirePillarEdits(main, m, () => again({}));
+  wireSched(main, m, id, sc);
+}
+
+// The days panel changes in place, with no motion and no scroll (Nam, 2026-12-01: "not refresh all the time"): a tile
+// swaps the day under the strip, the arrows and Hôm nay redraw the strip. A post opens in full.
+const schedViews = new Map();
+function wireSched(main, m, id, sc) {
+  const panel = main.querySelector('.bv-sched');
+  if (!panel) return;
+  panel.onclick = (e) => {
+    const post = e.target.closest('[data-sched]');
+    if (post) { openSchedSheet(m, post.dataset.sched); return; }
+    const day = e.target.closest('[data-sc-day]');
+    const step = e.target.closest('[data-sc-step]');
+    if (day) {
+      if (day.dataset.scDay === (sc.day ?? m.today)) return;
+      sc.day = day.dataset.scDay;
+      panel.querySelectorAll('[data-sc-day]').forEach((b) => {
+        const on = b === day;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      panel.querySelector('.qx').outerHTML = dayDetail(m, id, sc.day);
+      panel.classList.add('is-still');
+      return;
+    }
+    let focus = null;
+    const was = sc.from ?? -3;
+    if (step && !step.disabled) {
+      sc.from = Math.min(Math.max(-BACK, was + Number(step.dataset.scStep)), SCHED_DAYS - STRIP);
+      focus = `[data-sc-step="${step.dataset.scStep}"]`;
+    } else if (e.target.closest('[data-sc-today]')) {
+      sc.from = -3;
+      sc.day = m.today;
+    } else return;
+    const y = window.scrollY;
+    panel.outerHTML = schedPanel(m, id, { ...sc, still: true });
+    wireSched(main, m, id, sc);
+    window.scrollTo(0, y);
+    if (focus) main.querySelector(`.bv-sched ${focus}`)?.focus({ preventScroll: true });
+    // The new week slides in from the side it comes from (Nam, 2026-12-01).
+    const dir = Math.sign(sc.from - was);
+    if (dir && !still()) {
+      main.querySelector('.bv-sched .sc-strip')?.animate([{ transform: `translateX(${dir * 48}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
+      main.querySelector('.bv-sched .sc-nav>span')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    }
+  };
 }

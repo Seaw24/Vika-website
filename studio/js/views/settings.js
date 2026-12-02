@@ -1,13 +1,13 @@
-import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261201c';
-import { connection, errorText, isWaiting, needsScopes, renamed, vnDay } from '../lib/schedule.js?v=20261201c';
-import { squarePhoto } from '../lib/photo.js?v=20261201c';
-import { addedToast } from '../lib/pool.js?v=20261201c';
+import { saveSettings, saveMemberName, saveAvatar, removeAvatar, saveHandle, addAccount, setAccountActive, loadTeam, signOut, loadThreadsAccounts, loadScheduled, threadsCall } from '../data.js?v=20261201d';
+import { connection, errorText, isWaiting, needsScopes, renamed, vnDay } from '../lib/schedule.js?v=20261201d';
+import { squarePhoto } from '../lib/photo.js?v=20261201d';
+import { addedToast } from '../lib/pool.js?v=20261201d';
 import { hasLinkSlot, isValidAccountCode, appLink, buildCt } from '../lib/ct.js';
-import { confirmConnect, showWait } from './publish.js?v=20261201c';
-import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261201c';
+import { confirmConnect, showWait } from './publish.js?v=20261201d';
+import { esc, toast, icon, initial, autoGrow, face, setFace } from '../ui.js?v=20261201d';
 import { settingsFor, homeAccount, isActive, memberR2, freshCode, linkCode, postAccounts } from './shared.js';
 import { showMemberPanel } from './members-admin.js';
-import { showTargetsPanel } from './targets.js?v=20261201c';
+import { showTargetsPanel } from './targets.js?v=20261201d';
 
 // Cài đặt in four sections, each with its own heading (Nam, 2026-11-04: the page ran as one long column with nothing
 // set apart): Hồ sơ, Tài khoản Threads (one row per account, its link code, edited in place), Bình luận 2 (one text for

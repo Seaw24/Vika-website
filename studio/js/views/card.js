@@ -1,17 +1,17 @@
-import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard, loadTargets } from '../data.js?v=20261201c';
-import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength, suggestTime, vnClock, dayName } from '../lib/schedule.js?v=20261201c';
-import { scheduleHtml, readyHtml, confirmNow, pickTime, showWait } from './publish.js?v=20261201c';
-import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261201c';
-import { targetOn } from '../lib/board.js?v=20261201c';
+import { loadAssignment, loadEvents, loadPosts, recordEvent, loadComments, releaseCard, loadPostedSince, loadThreadsAccounts, loadScheduled, threadsCall, loadCard, takeCard, loadTargets } from '../data.js?v=20261201d';
+import { connection, liveSchedules, isWaiting, isSending, countdown, whenLine, errorText, threadsLength, suggestTime, vnClock, dayName } from '../lib/schedule.js?v=20261201d';
+import { scheduleHtml, readyHtml, confirmNow, pickTime, showWait } from './publish.js?v=20261201d';
+import { issuedLink, postingState, vnDate, skippedIds, nextRead } from '../lib/week.js?v=20261201d';
+import { targetOn } from '../lib/board.js?v=20261201d';
 import { appLink, buildCt, replyText } from '../lib/ct.js';
 import { ENGINE_LABEL, PULL_LABEL, isEdited } from '../lib/edits.js';
 import { pendingCards } from '../lib/chat.js';
-import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261201c';
+import { esc, copyText, toast, draftStore, icon, cardTags, autoGrow } from '../ui.js?v=20261201d';
 import { memberR2, postAccounts, linkCode } from './shared.js';
 import { SKIP_REASONS } from '../lib/feedback.js';
-import { takeMessage } from '../lib/feed.js?v=20261201c';
-import { liveNotes } from '../lib/feed.js?v=20261201c';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261201c';
+import { takeMessage } from '../lib/feed.js?v=20261201d';
+import { liveNotes } from '../lib/feed.js?v=20261201d';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261201d';
 
 const THREADS_LIMIT = 500;
 const THREADS_URL = 'https://www.threads.com/';
@@ -439,7 +439,7 @@ async function markPosted(view) {
   }
   toast('Đã ghi: đã đăng.');
   // Right after a post is when a member has an idea to keep: Insights asks once a day (views/jot.js).
-  import('./jot.js?v=20261201c').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
+  import('./jot.js?v=20261201d').then((m) => m.nudgeAfterPost(view.ctx, view.card)).catch(() => {});
   afterChoice(view);
   goBack(view);
 }

@@ -1128,3 +1128,136 @@ figure:has(.mm-bar .is-on) .mm-bar i:not(.is-on){opacity:.35}
 @media (max-width:520px){.tp-r2{margin-left:0}.tp-r1.has-r2::after{display:none}}
 .tf-s.dl.hid{background:none}
 .tf-s.dl.hid b{color:var(--muted);font-weight:500}
+
+/* ---------- Hẹn giờ (Nam, 2026-12-01): scheduled posts on the ring, in the week and on the profile ---------- */
+/* The ring's tag: the posts she has waiting, on the top left, opposite the level. Red when one failed. */
+.bv-av .bv-av-sc{position:absolute;left:-7px;top:-5px;display:inline-flex;align-items:center;gap:2px;height:17px;padding:0 5px 0 3px;border-radius:9px;
+  background:var(--dark);color:var(--gold);font:700 10px/17px var(--font);font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--raised)}
+.bv-av .bv-av-sc svg{position:static;inset:auto;width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.4}
+.bv-av .bv-av-sc.err{background:var(--warn);color:#fff}
+.bv:not(.is-still) .bv-av-sc{animation:bv-pop .4s calc(.6s + var(--i,0) * 60ms) var(--ease) both}
+.qw-row.is-me .bv-av .bv-av-sc{box-shadow:0 0 0 2px var(--gold-wash)}
+/* Cells: today's waiting posts, and a coming day's seeding as scheduled / plan. */
+.kc.sc svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.4}
+.kc.sc:not(.plan){color:var(--gold-text)}
+.qw-b.qw-plan{opacity:1;cursor:pointer}
+.kc.plan.sc.none{color:var(--muted)}
+.kc.plan.sc.part{color:var(--gold-text);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.kc.plan.sc.ok,.kc.plan.sc.over{color:var(--dark);background:var(--gold);box-shadow:none}
+.bq-kinds .kc.plan.sc{padding:1px 6px}
+/* The day's panel: scheduled posts beside posted ones. */
+.pip.sched{background:var(--raised);box-shadow:inset 0 0 0 2.5px var(--gold)}
+.qx-sc{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--gold-text)}
+.qx-sc svg,.qx li.is-sched .qx-text b svg,.qx li.is-fail .qx-text b svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4;vertical-align:-2px;margin-right:4px}
+.qx li.is-sched .qx-text b{color:var(--gold-text)}
+.qx li.is-fail .qx-text b,.qx li.is-fail .qx-when{color:var(--warn)}
+.qx-when{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+
+/* The profile's schedule: a count, one status, 14 tiles, one line per post. */
+.bv-sched{display:grid;gap:22px;padding:24px}
+.bv-sched>header{margin-bottom:0;align-items:flex-end}
+.bv-sched>header h2{font-size:20px;font-weight:500;letter-spacing:-.02em}
+.sc-status{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.sc-status i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 16%,transparent)}
+.sc-status.l-ok{color:var(--ok)}.sc-status.l-low{color:var(--gold-text)}.sc-status.l-bad{color:var(--warn)}
+.sc-total{display:grid;justify-items:end;line-height:1}
+.sc-total b{font-size:52px;font-weight:400;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.sc-total small{font-size:12px;color:var(--muted);margin-top:6px}
+/* Tiles: gold filled when the day is covered, gold outline when partly, a red hairline when empty, faint on rest. */
+.sc-strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px}
+.sc-d{display:grid;justify-items:center;gap:3px;padding:10px 0 9px;border-radius:14px;background:var(--paper);min-width:40px;cursor:default}
+.bv:not(.is-still) .sc-d{animation:bv-in .45s calc(.1s + var(--i) * 25ms) var(--ease) both}
+.sc-d small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sc-d b{font-size:18px;font-weight:500;line-height:1.1;letter-spacing:-.02em}
+.sc-d em{font-style:normal;font-size:10.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sc-d.s-ok{background:var(--gold)}
+.sc-d.s-ok small,.sc-d.s-ok em{color:rgba(23,18,14,.62)}.sc-d.s-ok b{color:var(--dark)}
+.sc-d.s-part{background:var(--raised);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.sc-d.s-part em{color:var(--gold-text)}
+.sc-d.s-none{background:var(--raised);box-shadow:inset 0 0 0 1px rgba(162,71,43,.35)}
+.sc-d.s-none em{color:var(--warn)}
+.sc-d.s-rest{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.sc-d.s-rest b,.sc-d.s-rest small{opacity:.5}
+.sc-d.today{position:relative}
+.sc-d.today::after{content:"";position:absolute;bottom:-7px;width:4px;height:4px;border-radius:50%;background:var(--dark)}
+/* Posts: one line each, grouped by day. */
+.sc-g{display:grid;gap:2px}
+.sc-g h3{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;font-size:13px;font-weight:600;letter-spacing:.02em}
+.sc-g h3 span{color:var(--muted);font-weight:400}
+.sc-g h3 small{margin-left:auto;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.sc-g h3 small.ok{color:var(--ok)}.sc-g h3 small.short{color:var(--warn)}
+.sc-g h3 .sc-bad{color:var(--warn);font-weight:600}
+.sc-g ol{display:grid;border-top:1px solid var(--line)}
+.sc-it{display:grid;grid-template-columns:52px minmax(0,1fr) auto 8px;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);
+  color:inherit;text-decoration:none;transition:background .2s}
+a.sc-it:hover{background:var(--paper)}
+.sc-time{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.sc-op{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-acc{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap}
+.sc-acc svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2}
+.sc-pl{width:8px;height:8px;border-radius:50%;background:var(--pc)}
+.sc-it.is-fail .sc-time,.sc-it.is-fail .sc-acc{color:var(--warn)}
+.sc-empty{padding:4px;font-size:14px;color:var(--muted)}
+@media (max-width:760px){
+  .bv-sched{padding:18px 16px}
+  .sc-strip{grid-template-columns:repeat(14,44px);overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 8px}
+  .sc-it{grid-template-columns:44px minmax(0,1fr) 8px;gap:10px}
+  .sc-acc{display:none}
+  .sc-total b{font-size:40px}
+}
+.kc.plan.sc.none{box-shadow:none;color:var(--muted);opacity:.75}
+
+/* A scheduled post read in full: when, its state, the thread as Threads shows it, why it was picked. */
+.sc-it{width:100%;text-align:left;font:inherit;cursor:pointer}
+.sc-it:hover{background:var(--paper)}
+.qx li.is-sched,.qx li.is-fail{display:block;padding:0}
+.qx-open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;padding:9px 6px;margin:0 -6px;border-radius:10px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:background .2s}
+.qx-open:hover{background:var(--sand)}
+.qx-when{display:inline-flex;align-items:center;gap:4px}
+.qx-when svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.ss-sheet{max-width:560px}
+.ss-head{display:grid;gap:6px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.ss-head .eyebrow{color:var(--muted)}
+.ss-head h2{display:flex;align-items:baseline;gap:12px;font-size:17px;font-weight:500;color:var(--muted)}
+.ss-head h2 span{font-size:40px;letter-spacing:-.05em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
+.ss-st{display:inline-flex;align-items:center;gap:6px;justify-self:start;padding:4px 10px;border-radius:999px;background:var(--paper);font-size:12.5px;font-weight:600;color:var(--muted)}
+.ss-st.live{background:var(--gold-wash);color:var(--gold-text)}
+.ss-st.err{background:var(--warn-bg);color:var(--warn)}
+.ss-st svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2}
+.ss-thread{display:grid;padding:18px 0 6px}
+.ss-part{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding-bottom:18px}
+.ss-part:not(.last)::before{content:"";position:absolute;left:16.5px;top:40px;bottom:4px;width:1.5px;background:var(--line-2)}
+.ss-face{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--dark);color:var(--gold);font-weight:700;font-size:13px}
+.ss-face img{width:100%;height:100%;object-fit:cover}
+.ss-who{display:flex;align-items:baseline;gap:8px;margin-bottom:3px}
+.ss-who b{font-size:14px;font-weight:600}
+.ss-who small{font-size:11.5px;color:var(--muted)}
+.ss-text{font-size:15px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.ss-card{display:grid;gap:10px;justify-items:start;padding:16px;border-radius:18px;background:var(--paper)}
+.ss-card p{display:grid;gap:2px;font-size:13.5px;line-height:1.45}
+.ss-card p small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ss-card .linkish{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.ss-card .linkish svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+.ss-edit{display:flex;justify-content:center;gap:8px;margin-top:16px;width:100%}
+.ss-edit svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+/* The strip steps a week at a time; a tile picks its day. */
+.sc-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:-12px;font-size:13px;font-weight:500;color:var(--muted)}
+.sc-step{display:flex;gap:6px}
+.sc-step .icon-btn:disabled{opacity:.3;cursor:default}
+.sc-strip>li{display:grid}
+button.sc-d{width:100%;font:inherit;color:inherit;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s}
+button.sc-d:hover{transform:translateY(-2px)}
+.sc-d.is-on{box-shadow:0 0 0 2px var(--raised),0 0 0 4px var(--dark);transform:translateY(-2px)}
+.bv-sched.is-still .sc-d{animation:none}
+.sc-all{display:inline-flex;align-items:center;gap:6px;justify-self:start;margin-bottom:-8px;font:inherit;font-size:13px;font-weight:500;color:var(--gold-text);cursor:pointer}
+.sc-all svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+.sc-step .icon-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:background .2s}.sc-step .icon-btn:not(:disabled):hover{background:var(--sand)}.sc-step .icon-btn svg{width:16px;height:16px}.sc-nav{margin-bottom:-10px}
+
+/* The days panel: the picked day's activity sits under the strip; nothing moves once the page is open. */
+.bv-sched .qx{margin-top:0;background:var(--raised)}
+.bv-sched .qx-close{display:none}
+.bv-sched.is-still *,.bv-sched.is-still{animation:none!important}
+.sc-d.past:not(.is-on){opacity:.72}
+.sc-today{height:34px;padding:0 14px;border-radius:999px;background:var(--dark);color:var(--on-dark);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.sc-step{align-items:center}.bv.is-still .qx,.bv.is-still .qx .pip{animation:none}
+.bv-sched{overflow:clip}

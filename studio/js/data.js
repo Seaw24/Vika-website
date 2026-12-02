@@ -532,6 +532,14 @@ export function loadScheduled(memberId) {
   return cached(`scheduled:${memberId}`, 5000, async () => supabase.from('scheduled_posts').select('*').eq('member_id', memberId)
     .order('created_at', { ascending: false }).limit(200).then(({ data, error }) => (error ? [] : data ?? []), () => []));
 }
+// Every member's schedules from 3 days back, for the team week and the profiles. A row posted or failed earlier than
+// that no longer changes what the board shows.
+export function loadTeamScheduled() {
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  return cached('scheduled:team', 15000, async () => supabase.from('scheduled_posts')
+    .select('id,assignment_id,card_id,account_id,member_id,op,r1,r2,publish_at,state,error,created_at,updated_at')
+    .gte('publish_at', since).order('publish_at').limit(1000).then(({ data, error }) => (error ? [] : data ?? []), () => []));
+}
 // connect, disconnect, schedule, update, cancel, retry. Throws an Error whose code the screen words (lib/schedule.js).
 export async function threadsCall(body) {
   const { data, error } = await supabase.functions.invoke('threads', { body });
