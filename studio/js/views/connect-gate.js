@@ -4,10 +4,10 @@
 // nothing; it goes away only when nothing is left. Back from Meta's sign-in she lands on Kho bài again, and the pop-up
 // opens with the result on top and the next account ready (setGateResult, called from main.js). take_card refuses by
 // the same rule (lib/connect.js, migration pick_needs_connect).
-import { loadThreadsAccounts, loadScheduled, threadsCall, setAccountActive, clearReadCache } from '../data.js?v=20261201b';
-import { connection, renamed, needsScopes, errorText, isWaiting } from '../lib/schedule.js?v=20261201b';
-import { confirmConnect, showWait } from './publish.js?v=20261201b';
-import { esc, toast, icon, initial } from '../ui.js?v=20261201b';
+import { loadThreadsAccounts, loadScheduled, threadsCall, setAccountActive, clearReadCache } from '../data.js?v=20261201c';
+import { connection, renamed, needsScopes, errorText, isWaiting } from '../lib/schedule.js?v=20261201c';
+import { confirmConnect, showWait } from './publish.js?v=20261201c';
+import { esc, toast, icon, initial } from '../ui.js?v=20261201c';
 
 let open = null;
 let returned = null;
@@ -141,7 +141,7 @@ export async function connectGate(ctx, onDone) {
           return;
         }
         // The Bình luận 2 text moves to her next account when this one was the first (settings.js keepHome).
-        const { keepHome } = await import('./settings.js?v=20261201b');
+        const { keepHome } = await import('./settings.js?v=20261201c');
         await keepHome(ctx, account.member_id, async () => {
           await setAccountActive(account.id, false);
           account.active = false;

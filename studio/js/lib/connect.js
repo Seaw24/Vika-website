@@ -1,4 +1,4 @@
-import { connection } from './schedule.js?v=20261201b';
+import { connection } from './schedule.js?v=20261201c';
 
 // A member takes no new card while one of her active accounts is not connected to Threads (Nam, 2026-12-01). Kho bài
 // shows a pop-up over a blurred page until she connects or stops every such account. Migration pick_needs_connect

@@ -1,30 +1,15 @@
 import { supabase } from './supabase.js';
-import { currentEmail, loadTeam, flushPending } from './data.js?v=20261201b';
-import { renderSignIn } from './views/signin.js?v=20261201b';
-import { esc, toast, icon, face, setFaces } from './ui.js?v=20261201b';
+import { currentEmail, loadTeam, flushPending } from './data.js?v=20261201c';
+import { renderSignIn } from './views/signin.js?v=20261201c';
+import { esc, toast, icon, face, setFaces } from './ui.js?v=20261201c';
 
-// Threads and TikTok are two separate spaces (Nam, 2026-10-09). Each has its own tabs; a side rail on a computer and
-// a switch in the phone header move between them. Only members Nam lets in (members.tiktok) get the switch and the
-// TikTok space; a new member starts without it and sees Threads exactly as before.
 // Nhóm: every member sees the whole team's posts, by day (Nam, 2026-09-27).
 // Bảng vàng takes the place of the Số liệu and Nhóm tabs (Nam, 2026-11-03); both pages stay, linked from its foot.
 // Insights (Nam, 2026-11-07): the team's board of what members learn while they pick and write posts.
-const SPACES = {
-  threads: { label: 'Threads', icon: 'threads', home: '#/',
-    tabs: [['#/', 'Kho bài', 'stack'], ['#/bang-vang', 'Bảng vàng', 'trophy'], ['#/tang-truong', 'Tăng trưởng', 'stats'], ['#/insights', 'Insights', 'bulb'], ['#/cai-dat', 'Cài đặt', 'settings']] },
-  tiktok: { label: 'TikTok', icon: 'tiktok', home: '#/tiktok',
-    tabs: [['#/tiktok', 'Chờ đăng', 'tiktok'], ['#/tiktok/da-dang', 'Đã đăng', 'check'], ['#/tiktok/bo-qua', 'Đã bỏ qua', 'flag']] },
-};
-// Each TikTok page and the part of the view it shows.
-const TIKTOK_PAGES = { '#/tiktok': 'queue', '#/tiktok/da-dang': 'posted', '#/tiktok/bo-qua': 'skipped' };
-// The sign-in screen paints with no active tab (null), which belongs to no space's tabs.
-const spaceOf = (hash) => (String(hash ?? '').startsWith('#/tiktok') ? 'tiktok' : 'threads');
+const TABS = [['#/', 'Kho bài', 'stack'], ['#/bang-vang', 'Bảng vàng', 'trophy'], ['#/tang-truong', 'Tăng trưởng', 'stats'], ['#/insights', 'Insights', 'bulb'], ['#/cai-dat', 'Cài đặt', 'settings']];
 let main = document.getElementById('main');
 const tabs = document.getElementById('tabs');
 const me = document.getElementById('me');
-const rail = document.getElementById('spaces');
-const switcher = document.getElementById('spaces-m');
-const theme = document.querySelector('meta[name="theme-color"]');
 if (!location.hash) history.replaceState(null, '', '#/');
 let ctx = null;
 let booting = null;
@@ -38,40 +23,23 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 // Views load lazily so a failure in one never blocks sign-in.
 const views = {
-  today: () => import('./views/today.js?v=20261201b').then((m) => m.renderToday),
-  card: () => import('./views/card.js?v=20261201b').then((m) => m.renderCard),
-  settings: () => import('./views/settings.js?v=20261201b').then((m) => m.renderSettings),
-  stats: () => import('./views/stats.js?v=20261201b').then((m) => m.renderStats),
-  review: () => import('./views/review.js?v=20261201b').then((m) => m.renderReview),
-  team: () => import('./views/team.js?v=20261201b').then((m) => m.renderTeam),
-  board: () => import('./views/board.js?v=20261201b').then((m) => m.renderBoard),
-  tiktok: () => import('./views/tiktok.js?v=20261201b').then((m) => m.renderTikTok),
-  growth: () => import('./views/growth.js?v=20261201b').then((m) => m.renderGrowth),
-  intuitions: () => import('./views/intuitions.js?v=20261201b').then((m) => m.renderIntuitions),
+  today: () => import('./views/today.js?v=20261201c').then((m) => m.renderToday),
+  card: () => import('./views/card.js?v=20261201c').then((m) => m.renderCard),
+  settings: () => import('./views/settings.js?v=20261201c').then((m) => m.renderSettings),
+  stats: () => import('./views/stats.js?v=20261201c').then((m) => m.renderStats),
+  review: () => import('./views/review.js?v=20261201c').then((m) => m.renderReview),
+  team: () => import('./views/team.js?v=20261201c').then((m) => m.renderTeam),
+  board: () => import('./views/board.js?v=20261201c').then((m) => m.renderBoard),
+  growth: () => import('./views/growth.js?v=20261201c').then((m) => m.renderGrowth),
+  intuitions: () => import('./views/intuitions.js?v=20261201c').then((m) => m.renderIntuitions),
 };
 // The floating Insights button follows each page; a failure in it never blocks the page.
-const jot = (hash) => import('./views/jot.js?v=20261201b').then((m) => m.syncJot(ctx, hash)).catch((error) => console.error(error));
+const jot = (hash) => import('./views/jot.js?v=20261201c').then((m) => m.syncJot(ctx, hash)).catch((error) => console.error(error));
 
-// The space links remember the last page opened in each space, so switching back lands where she left off.
-const lastIn = { threads: '#/', tiktok: '#/tiktok' };
-// The tab bar's active hash for the route being painted; its shell goes on when the page replaces the old one.
-let shellFor = null;
 function paintTabs(active) {
-  const space = spaceOf(active);
-  shellFor = active;
-  if (ctx?.me) {
-    lastIn[space] = location.hash || active;
-    storage.set('studio.space', space);
-    if (space === 'tiktok') storage.set('studio.space.tiktok', lastIn.tiktok);
-  }
   tabs.innerHTML = ctx?.me
-    ? SPACES[space].tabs.map(([href, label, name]) => `<a href="${href}"${href === active ? ' aria-current="page"' : ''}>${icon(name)}<span>${esc(label)}</span></a>`).join('')
+    ? TABS.map(([href, label, name]) => `<a href="${href}"${href === active ? ' aria-current="page"' : ''}>${icon(name)}<span>${esc(label)}</span></a>`).join('')
     : '';
-  const both = ctx?.me?.tiktok === true;
-  document.body.classList.toggle('spaces-on', both);
-  const links = (cls) => Object.entries(SPACES).map(([key, s]) => `<a class="${cls}" href="${key === space ? s.home : lastIn[key]}"${key === space ? ' aria-current="true"' : ''}>${icon(s.icon)}<span>${esc(s.label)}</span></a>`).join('');
-  rail.innerHTML = both ? links('space') : '';
-  switcher.innerHTML = both ? links('space-m') : '';
   me.innerHTML = ctx?.me ? `<span class="me-name">${esc(ctx.me.name)}</span>${face(ctx.me)}` : '';
   paintPulse();
   if (ctx?.me) me.setAttribute('aria-label', `${ctx.me.name}, cài đặt`);
@@ -86,7 +54,7 @@ function paintPulse() {
   if (!ctx?.me) { pulse.innerHTML = ''; pulseDrawn = false; return; }
   if (pulseDrawn) return;
   pulseDrawn = true;
-  import('./views/growth.js?v=20261201b').then((m) => m.pulseNumbers()).then((p) => {
+  import('./views/growth.js?v=20261201c').then((m) => m.pulseNumbers()).then((p) => {
     if (!p) { pulse.innerHTML = ''; return; }
     const r = 7, c = 2 * Math.PI * r;
     const ring = `<svg class="pu-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="${r}" class="t"/><circle cx="9" cy="9" r="${r}" class="v" stroke-dasharray="${(Math.min(1, p.back) * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 9 9)"/></svg>`;
@@ -96,16 +64,6 @@ function paintPulse() {
       <span class="pu wide" title="${pct} người mới tuần ${p.cohort} mở lại app ở tuần sau">${ring}<b>${pct}</b></span>`;
     pulse.setAttribute('aria-label', `Tăng trưởng: ${p.opened} lượt tải, ${p.trained} người tập tuần này, ${pct} quay lại tuần sau`);
   }).catch(() => { pulse.innerHTML = ''; pulseDrawn = false; });
-}
-
-// The TikTok space wears TikTok's shell (Nam, 2026-10-11): black, the feed full screen on a phone under floating
-// bars, a sidebar on a computer. Android's status bar and Safari's top tint follow the theme color. It goes on with
-// the page (or its skeleton), so the page being left never shows on black.
-function paintShell(active, signedIn = Boolean(ctx?.me)) {
-  const tt = signedIn && spaceOf(active) === 'tiktok';
-  document.body.classList.toggle('tt-shell', tt);
-  document.body.classList.toggle('tt-feed', tt && active === '#/tiktok');
-  if (theme) theme.content = tt ? '#000000' : '#F4EEE2';
 }
 
 // Page modes: the sign-in gate hides the shell; a focused task swaps the phone tab bar for its own dock; a chat
@@ -128,14 +86,6 @@ function routeSkeleton(hash) {
   const feedback = hash === '#/insights';
   const today = hash === '#/' || hash === '';
   const head = `<div class="sk-head">${skLine(22)}${skLine(60)}${skLine(78)}</div>`;
-  // TikTok: the feed's black frame, or the cover grid, the shape each page lands in.
-  if (hash === '#/tiktok') {
-    return '<div class="route-skeleton sk-ttf" role="status"><span class="sr-only">Đang tải trang</span><span class="sk-ttf-frame" aria-hidden="true"></span></div>';
-  }
-  if (hash === '#/tiktok/da-dang' || hash === '#/tiktok/bo-qua') {
-    return `<div class="route-skeleton tt-grid-page" role="status"><span class="sr-only">Đang tải trang</span>
-      <div class="tt-covers" aria-hidden="true">${'<span class="sk-cover"></span>'.repeat(9)}</div></div>`;
-  }
   const cards = Array.from({ length: feedback ? 3 : 2 }, (_, i) => feedback
     ? `<div class="sk-entry" style="--sk-index:${i}"><span class="sk-avatar"></span>${skCard(i)}</div>`
     : skCard(i)).join('');
@@ -179,7 +129,6 @@ async function route() {
   const wait = setTimeout(() => {
     if (id !== routeId) return;
     main.setAttribute('aria-busy', 'true');
-    paintShell(shellFor);
     main.innerHTML = routeSkeleton(hash);
   }, 120);
   try {
@@ -208,10 +157,6 @@ async function route() {
       paintTabs('#/bang-vang');
       mode(nextMain);
       await (await views.team())(nextMain, ctx);
-    } else if (TIKTOK_PAGES[hash] && ctx.me.tiktok === true) {
-      paintTabs(hash);
-      mode(nextMain);
-      await (await views.tiktok())(nextMain, ctx, TIKTOK_PAGES[hash]);
     } else if (hash.startsWith('#/cuoi-tuan/')) {
       paintTabs('#/');
       mode(nextMain, { narrow: true });
@@ -244,7 +189,6 @@ async function route() {
   document.body.classList.remove('loading');
   main.replaceWith(nextMain);
   main = nextMain;
-  paintShell(shellFor);
   main.dataset.routeMs = String(Math.round(performance.now() - started));
   main.querySelectorAll('textarea').forEach((area) => area.dispatchEvent(new Event('input')));
   main.classList.add('enter');
@@ -275,25 +219,11 @@ function applyTeam(email, team) {
   setFaces(team.members);
 }
 
-// Studio opens in the space she used last (Nam, 2026-10-09): Threads unless she was last in TikTok. Only an
-// address with no page in it (the home screen icon, a bare link) follows the memory; a link to a page wins.
-const bareStart = ['', '#', '#/'].includes(location.hash);
-let firstRoute = true;
-function restoreSpace() {
-  if (!firstRoute) return;
-  firstRoute = false;
-  if (!bareStart || ctx.me?.tiktok !== true || storage.get('studio.space') !== 'tiktok') return;
-  const last = storage.get('studio.space.tiktok');
-  history.replaceState(null, '', TIKTOK_PAGES[last] ? last : '#/tiktok');
-}
-
 // Straight after sign-in, or on a first visit with no saved team, the shell leaves the sign-in screen at once and
 // shows the page's skeleton while the team loads.
 function bootSkeleton() {
   document.body.classList.remove('gate');
   document.body.classList.add('loading');
-  // She is signed in but her team has not loaded, so a TikTok address paints the black skeleton.
-  paintShell(location.hash || '#/', true);
   main.innerHTML = routeSkeleton(location.hash || '#/');
 }
 
@@ -304,11 +234,10 @@ async function boot() {
   const cached = readTeam(email);
   const fresh = loadTeam();
   // The page's code downloads while the team loads.
-  const warm = { '#/tiktok': 'tiktok', '#/tiktok/da-dang': 'tiktok', '#/tiktok/bo-qua': 'tiktok', '#/so-lieu': 'stats', '#/nhom': 'team', '#/bang-vang': 'board', '#/insights': 'intuitions', '#/gop-y': 'intuitions', '#/cai-dat': 'settings' };
+  const warm = { '#/so-lieu': 'stats', '#/nhom': 'team', '#/bang-vang': 'board', '#/insights': 'intuitions', '#/gop-y': 'intuitions', '#/cai-dat': 'settings' };
   views[warm[location.hash] ?? (/^#\/(bai|xem)\//.test(location.hash) ? 'card' : 'today')]().catch(() => {});
   if (cached) {
     applyTeam(email, cached);
-    restoreSpace();
     await route();
     fresh.then((team) => {
       const text = JSON.stringify(team);
@@ -322,7 +251,6 @@ async function boot() {
     const team = await fresh;
     storage.set(teamKey(email), JSON.stringify(team));
     applyTeam(email, team);
-    restoreSpace();
     await route();
   }
   flushPending();
@@ -350,14 +278,14 @@ async function sayConnectResult() {
   const query = new URLSearchParams(window.location.search);
   if (!query.has('threads')) return;
   history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
-  const [{ connectResult }, { showConnectResult }] = await Promise.all([import('./lib/schedule.js?v=20261201b'), import('./views/publish.js?v=20261201b')]);
+  const [{ connectResult }, { showConnectResult }] = await Promise.all([import('./lib/schedule.js?v=20261201c'), import('./views/publish.js?v=20261201c')]);
   const result = connectResult(query);
   if (!result) return;
   const signedIn = Boolean(await currentEmail());
   // Signed in, she goes back to Kho bài, where the connect pop-up says the result and shows what is left, so she goes
   // on with the next account (Nam, 2026-12-01). Meta's answer lands on Cài đặt.
   if (signedIn && ctx?.me && !ctx.me.is_demo) {
-    const { setGateResult } = await import('./views/connect-gate.js?v=20261201b');
+    const { setGateResult } = await import('./views/connect-gate.js?v=20261201c');
     setGateResult(result);
     if ((location.hash || '#/') === '#/') route(); else location.hash = '#/';
     return;

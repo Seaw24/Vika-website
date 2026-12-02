@@ -1,8 +1,8 @@
-import { loadAssignments, loadCardHolders, loadCardPosts, loadEvents, recordEvent } from '../data.js?v=20261201b';
+import { loadAssignments, loadCardHolders, loadCardPosts, loadEvents, recordEvent } from '../data.js?v=20261201c';
 import { reviewable } from '../lib/feedback.js';
-import { heldIds } from '../lib/week.js?v=20261201b';
-import { esc, toast, icon, cardTags } from '../ui.js?v=20261201b';
-import { feedbackForm, wireFeedback } from './feedback.js?v=20261201b';
+import { heldIds } from '../lib/week.js?v=20261201c';
+import { esc, toast, icon, cardTags } from '../ui.js?v=20261201c';
+import { feedbackForm, wireFeedback } from './feedback.js?v=20261201c';
 
 export async function renderReview(main, ctx, week) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) throw new Error('bad week');
