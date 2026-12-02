@@ -3,17 +3,17 @@
 // crowns, the leaderboard by XP and everyone's posts in Threads' layout) and Nội dung. Each member's days against her
 // plan, the old Hoạt động tab, sits in Kho bài since 2026-11-04 (Nam): mountTeamWeek draws it under her hero, for every
 // member. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
-import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool, loadTeamScheduled } from '../data.js?v=20261201d';
-import { scheduleBook, coverage, byDay } from '../lib/scheduled.js?v=20261201d';
-import { vnClock, countdown, isSending, errorText } from '../lib/schedule.js?v=20261201d';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261201d';
+import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool, loadTeamScheduled } from '../data.js?v=20261201e';
+import { scheduleBook, coverage, byDay } from '../lib/scheduled.js?v=20261201e';
+import { vnClock, countdown, isSending, errorText } from '../lib/schedule.js?v=20261201e';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261201e';
 import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, calendar, makeQuests, pendingWork, periodSeries,
-  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261201d';
-import { esc, icon, faceInner, toast } from '../ui.js?v=20261201d';
-import { FOCUS_KEY } from './targets.js?v=20261201d';
-import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261201d';
-import { setPillar } from '../data.js?v=20261201d';
-import { POOL_PILLAR_KEY } from './today.js?v=20261201d';
+  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261201e';
+import { esc, icon, faceInner, toast } from '../ui.js?v=20261201e';
+import { FOCUS_KEY } from './targets.js?v=20261201e';
+import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261201e';
+import { setPillar } from '../data.js?v=20261201e';
+import { POOL_PILLAR_KEY } from './today.js?v=20261201e';
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('vi-VN');
@@ -746,13 +746,13 @@ const sumCell = (x) => `<span class="qw-sum" role="cell"><span>${x.of ? `<b>${x.
 
 // A day still to come shows its plan in outline, so anyone reads the next days' posts from the table (Nam, 2026-11-04).
 // Since posts can be scheduled (Nam, 2026-12-01), a coming day's seeding shows scheduled / plan with a clock, gold once
-// covered, and a tap opens the day with its scheduled posts.
+// covered, and a tap opens the day with its scheduled posts. Creative posts are never scheduled, so their plan stays in
+// outline beside it (Nam, 2026-12-01: the creative deadline must still show).
 function planCell(m, mem, q, open) {
   const t = q.target;
   const sc = m.sched.on(mem.id, q.day).length;
   const seed = t.seeding || sc ? `<span class="kc plan sc ${sc >= t.seeding ? (t.seeding ? 'ok' : 'over') : sc ? 'part' : 'none'}">${icon('clock')}${t.seeding ? `${sc}/${t.seeding}` : `+${sc}`}</span>` : '';
-  // Creative posts are never scheduled, so a coming day shows the seeding chip alone; its panel lists the creative plan.
-  const cre = '';
+  const cre = t.creative ? `<span class="kc plan" title="Cần ${t.creative} bài sáng tạo, tự đăng trong ngày">${glyph('cre')}${t.creative}</span>` : '';
   const say = t.seeding + t.creative ? `cần ${[t.seeding && `${t.seeding} seeding`, t.creative && `${t.creative} sáng tạo`].filter(Boolean).join(' và ')}` : 'ngày nghỉ';
   return `<button type="button" class="qw-b qw-plan${open ? ' is-open' : ''}" data-cell="${q.day}" aria-label="${esc(`${mem.name}, ${weekday(q.day)} ${dm(q.day)}: ${say}, đã hẹn giờ ${sc} bài`)}"><span class="kcs">${seed + cre || '<span class="kc rest">nghỉ</span>'}</span></button>`;
 }
