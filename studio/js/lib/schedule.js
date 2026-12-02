@@ -38,7 +38,9 @@ export function countdown(at, now = Date.now()) {
 
 // The quick times (Nam, 2026-11-30): the next time each of these comes round in Vietnam, at least 10 minutes ahead,
 // soonest first.
-const SLOTS = ['07:00', '12:30', '16:30', '20:30', '21:30'];
+// Each is 1 minute before the hour Nam named (2026-12-01), because the publisher runs every 30 seconds and posts 6 to 40
+// seconds late, so the post lands on the named minute.
+const SLOTS = ['06:59', '12:29', '16:29', '20:29', '21:29'];
 export function presets(now = Date.now()) {
   const out = [];
   for (let d = 0; out.length < SLOTS.length && d < 3; d += 1) {

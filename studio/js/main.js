@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
-import { currentEmail, loadTeam, flushPending } from './data.js?v=20261201e';
-import { renderSignIn } from './views/signin.js?v=20261201e';
-import { esc, toast, icon, face, setFaces } from './ui.js?v=20261201e';
+import { currentEmail, loadTeam, flushPending } from './data.js?v=20261201f';
+import { renderSignIn } from './views/signin.js?v=20261201f';
+import { esc, toast, icon, face, setFaces } from './ui.js?v=20261201f';
 
 // Nhóm: every member sees the whole team's posts, by day (Nam, 2026-09-27).
 // Bảng vàng takes the place of the Số liệu and Nhóm tabs (Nam, 2026-11-03); both pages stay, linked from its foot.
@@ -23,18 +23,18 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 // Views load lazily so a failure in one never blocks sign-in.
 const views = {
-  today: () => import('./views/today.js?v=20261201e').then((m) => m.renderToday),
-  card: () => import('./views/card.js?v=20261201e').then((m) => m.renderCard),
-  settings: () => import('./views/settings.js?v=20261201e').then((m) => m.renderSettings),
-  stats: () => import('./views/stats.js?v=20261201e').then((m) => m.renderStats),
-  review: () => import('./views/review.js?v=20261201e').then((m) => m.renderReview),
-  team: () => import('./views/team.js?v=20261201e').then((m) => m.renderTeam),
-  board: () => import('./views/board.js?v=20261201e').then((m) => m.renderBoard),
-  growth: () => import('./views/growth.js?v=20261201e').then((m) => m.renderGrowth),
-  intuitions: () => import('./views/intuitions.js?v=20261201e').then((m) => m.renderIntuitions),
+  today: () => import('./views/today.js?v=20261201f').then((m) => m.renderToday),
+  card: () => import('./views/card.js?v=20261201f').then((m) => m.renderCard),
+  settings: () => import('./views/settings.js?v=20261201f').then((m) => m.renderSettings),
+  stats: () => import('./views/stats.js?v=20261201f').then((m) => m.renderStats),
+  review: () => import('./views/review.js?v=20261201f').then((m) => m.renderReview),
+  team: () => import('./views/team.js?v=20261201f').then((m) => m.renderTeam),
+  board: () => import('./views/board.js?v=20261201f').then((m) => m.renderBoard),
+  growth: () => import('./views/growth.js?v=20261201f').then((m) => m.renderGrowth),
+  intuitions: () => import('./views/intuitions.js?v=20261201f').then((m) => m.renderIntuitions),
 };
 // The floating Insights button follows each page; a failure in it never blocks the page.
-const jot = (hash) => import('./views/jot.js?v=20261201e').then((m) => m.syncJot(ctx, hash)).catch((error) => console.error(error));
+const jot = (hash) => import('./views/jot.js?v=20261201f').then((m) => m.syncJot(ctx, hash)).catch((error) => console.error(error));
 
 function paintTabs(active) {
   tabs.innerHTML = ctx?.me
@@ -54,7 +54,7 @@ function paintPulse() {
   if (!ctx?.me) { pulse.innerHTML = ''; pulseDrawn = false; return; }
   if (pulseDrawn) return;
   pulseDrawn = true;
-  import('./views/growth.js?v=20261201e').then((m) => m.pulseNumbers()).then((p) => {
+  import('./views/growth.js?v=20261201f').then((m) => m.pulseNumbers()).then((p) => {
     if (!p) { pulse.innerHTML = ''; return; }
     const r = 7, c = 2 * Math.PI * r;
     const ring = `<svg class="pu-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="${r}" class="t"/><circle cx="9" cy="9" r="${r}" class="v" stroke-dasharray="${(Math.min(1, p.back) * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 9 9)"/></svg>`;
@@ -278,14 +278,14 @@ async function sayConnectResult() {
   const query = new URLSearchParams(window.location.search);
   if (!query.has('threads')) return;
   history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
-  const [{ connectResult }, { showConnectResult }] = await Promise.all([import('./lib/schedule.js?v=20261201e'), import('./views/publish.js?v=20261201e')]);
+  const [{ connectResult }, { showConnectResult }] = await Promise.all([import('./lib/schedule.js?v=20261201f'), import('./views/publish.js?v=20261201f')]);
   const result = connectResult(query);
   if (!result) return;
   const signedIn = Boolean(await currentEmail());
   // Signed in, she goes back to Kho bài, where the connect pop-up says the result and shows what is left, so she goes
   // on with the next account (Nam, 2026-12-01). Meta's answer lands on Cài đặt.
   if (signedIn && ctx?.me && !ctx.me.is_demo) {
-    const { setGateResult } = await import('./views/connect-gate.js?v=20261201e');
+    const { setGateResult } = await import('./views/connect-gate.js?v=20261201f');
     setGateResult(result);
     if ((location.hash || '#/') === '#/') route(); else location.hash = '#/';
     return;
