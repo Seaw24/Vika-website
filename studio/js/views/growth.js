@@ -6,11 +6,11 @@
 //   its newest day (asc_through), written to growth_metrics by vika-ops tools/portal/asc.cjs and appstore.cjs.
 // The chain (Nam, 2026-11-10: "fix it or eliminate it") holds only steps a rate can join. App Store page views left
 // it: a link tap opens the App Store app, which Apple almost never counts as a page view, while the page views it
-// counts come from every source. In their place is Tải qua link, the first-time downloads that came from another
-// app (Apple's "App referrer"), so Xem link → Tải qua link is downloads per link view. Tải qua link → Mở app shows
-// no rate and no dial: PostHog's new people ran 54% to 215% of Apple's downloads by week, so the two never divide.
-import { loadAnalytics, loadGrowth } from '../data.js?v=20261206a';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261206a';
+// counts come from every source. Since 2026-12-05 (Nam) the step after Xem link is Bấm link,
+// the taps on the counted link vikavn.app/tai by Vietnam day (link_tap_days), whole from the week of 30/11. Bấm link →
+// Mở app shows no rate and no dial: the two count different things. Apple's downloads from a link stay in the trend.
+import { loadAnalytics, loadGrowth, loadTapDays } from '../data.js?v=20261206b';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261206b';
 
 const LIVE = '2026-08-03';
 // Each step and the first period it was measured in whole. A rate shows only when both its steps were measured for the
@@ -18,7 +18,7 @@ const LIVE = '2026-08-03';
 const STEPS = [
   { key: 'views', name: 'Xem bài Threads', short: 'Xem bài', group: 'Threads' },
   { key: 'r2', name: 'Xem bình luận có link', short: 'Xem link', group: 'Threads' },
-  { key: 'ref', name: 'Tải qua link', short: 'Tải qua link', group: 'App Store', apple: true },
+  { key: 'tap', name: 'Bấm link', short: 'Bấm link', group: 'Threads', from: '2026-11-30' },
   { key: 'new', name: 'Mở app lần đầu', short: 'Mở app', group: 'Trong app', from: LIVE },
   { key: 'onboard', name: 'Xong onboarding', short: 'Onboarding', group: 'Trong app', from: '2026-09-07' },
   { key: 'start', name: 'Bắt đầu buổi tập', short: 'Bắt đầu tập', group: 'Trong app', from: '2026-10-26' },
@@ -82,14 +82,17 @@ function build(kind) {
   const firstPost = RAW.a.posts.map((p) => vnDate(new Date(p.published_at))).sort()[0] ?? TODAY;
   // PostHog rows for this period kind.
   const ph = (metricKey) => { const out = blank(); for (const r of RAW.g) if (r.kind === kind && r.metric === metricKey) { const i = groups.findIndex((g) => g.start === r.start); if (i >= 0) out[i] = +r.value; } return out; };
-  const s = STEPS.map((st) => st.key === 'views' ? views : st.key === 'r2' ? r2 : ph(st.key));
+  // Taps by the day of the tap. A period that started before every account had the counted link stays empty.
+  const tapFrom = STEPS[IDX('tap')].from;
+  const tap = groups.map((g) => (RAW.t && g.start >= tapFrom ? 0 : null));
+  for (const r of RAW.t ?? []) { const i = at(r.day); if (i >= 0 && tap[i] != null) tap[i] += +r.taps; }
+  const s = STEPS.map((st) => st.key === 'views' ? views : st.key === 'r2' ? r2 : st.key === 'tap' ? tap : ph(st.key));
   const through = RAW.g.filter((r) => r.metric === 'asc_through').map((r) => r.start).sort().at(-1) ?? null;
   const appleWhole = (g) => through != null && g.start >= LIVE && g.end <= addDays(through, 1);
   // All first-time downloads and App Store page views stay on the page outside the chain.
-  const dl = ph('dl'), store = ph('store'), dlCov = groups.map((g, i) => dl[i] != null && appleWhole(g));
+  const dl = ph('dl'), ref = ph('ref'), store = ph('store'), dlCov = groups.map((g, i) => dl[i] != null && appleWhole(g));
   const cov = STEPS.map((st, j) => groups.map((g, i) => {
     if (s[j][i] == null) return false;
-    if (st.apple) return appleWhole(g);
     if (st.key === 'views') return g.start >= mondayOf(firstPost);
     if (st.key === 'r2') return linkPosts[i][0] > 0 && linkPosts[i][1] / linkPosts[i][0] >= 0.8;
     return g.start >= st.from;
@@ -109,12 +112,12 @@ function build(kind) {
     return { label: kind === 'week' ? dm(g.start) : g.short, size, back: back.slice(0, back.indexOf(null) < 0 ? 6 : back.indexOf(null)) };
   });
   const w2 = cohorts.map((c) => c?.back[0] ?? null);
-  return { m: kind, groups, cov, n: groups.length, s, tr: s[IDX('done')], dl, dlCov, store, w2, cohorts, unit: UNIT[kind], through };
+  return { m: kind, groups, cov, n: groups.length, s, tr: s[IDX('done')], dl, dlCov, ref, store, w2, cohorts, unit: UNIT[kind], through };
 }
 
-// The one link with no rate: Apple's downloads and PostHog's people do not divide (see the top of the file). It draws
+// The one link with no rate: link taps and PostHog's people do not divide (see the top of the file). It draws
 // no dial and no text.
-const NO_RATE = new Set([IDX('ref')]);
+const NO_RATE = new Set([IDX('tap')]);
 const rate = (j, i) => { if (NO_RATE.has(j) || i < 0 || !V.cov[j][i] || !V.cov[j + 1][i]) return null; const a = V.s[j][i], b = V.s[j + 1][i]; return a && b != null ? b / a * 100 : null; };
 const relAt = (c) => { const i = V.groups.findIndex((g) => c.date >= g.start && c.date < g.end); const g = V.groups[i]; return { i, f: i < 0 ? 0 : days(g.start, c.date) / days(g.start, g.end) }; };
 const partialChip = () => `<span class="chip flat">${V.unit} chưa hết · đến ${dm(TODAY)}</span>`;
@@ -130,7 +133,6 @@ function why(j, i) {
   for (const k of [j, j + 1]) {
     if (V.cov[k][i]) continue;
     const st = STEPS[k];
-    if (st.apple) return V.groups[i].partial ? 'chờ hết kỳ' : 'chờ số Apple';
     if (st.key === 'r2' && V.s[k][i] != null) return 'chưa đọc đủ link';
     return 'chưa đo';
   }
@@ -214,7 +216,7 @@ function renderFlow() {
   const lmax = Math.min(7, Math.max(5, Math.ceil(Math.log10(top))));
   const frac = (v) => v == null || v <= 0 ? 0 : Math.max(.012, Math.log10(Math.max(1, v)) / lmax + (v < 2 ? .012 : 0));
   const val = (j, at) => (at >= 0 ? V.s[j][at] : null);
-  const shown = (j, v) => (v != null ? '' : STEPS[j].apple ? 'chờ số Apple' : 'chưa đo');
+  const shown = (j, v) => (v != null ? '' : 'chưa đo');
   const dialTitle = (j, r) => `${STEPS[j].short} → ${STEPS[j + 1].short}: ${r == null ? why(j, i) || 'chưa đo' : `${pct(r)} đi tiếp`}`;
 
   if (narrow()) {
@@ -252,7 +254,7 @@ function renderFlow() {
     const labels = STEPS.map((st, j) => { const v = val(j, i);
       return `<div class="lab${v == null ? ' none' : ''}" style="grid-column:${2 + 2 * j}"><b class="num">${v == null ? '–' : fmt(v)}</b><span>${st.short}</span>${v == null ? `<small>${shown(j, v)}</small>` : ''}</div>`; }).join('');
     const span = (g) => { const js = STEPS.map((s, j) => (s.group === g ? j : -1)).filter((j) => j >= 0); return `${2 + 2 * js[0]} / ${3 + 2 * js.at(-1)}`; };
-    const groups = ['Threads', 'App Store', 'Trong app'].map((g) => `<div class="grp" style="grid-column:${span(g)}">${g}</div>`).join('');
+    const groups = ['Threads', 'Trong app'].map((g) => `<div class="grp" style="grid-column:${span(g)}">${g}</div>`).join('');
     box.insertAdjacentHTML('beforeend', `<div class="frow dials">${dials}</div>${svg}<div class="frow labels">${labels}</div><div class="frow groups">${groups}</div>`);
     box.querySelectorAll('.hit').forEach((h) => {
       h.onmouseenter = () => { const j = +h.dataset.j, st = STEPS[j], v = val(j, i), p = val(j, i - 1);
@@ -270,7 +272,8 @@ function renderFlow() {
 const METRICS = () => [
   { id: 'done', label: 'Người tập', kind: 'col', vals: V.tr, f: fmt, note: 'người xong ít nhất 1 buổi' },
   { id: 'dl', label: 'Lượt tải', kind: 'col', vals: V.dl, f: fmt, note: 'lượt tải lần đầu trên App Store, mọi nguồn' },
-  { id: 'ref', label: 'Tải qua link', kind: 'col', vals: V.s[IDX('ref')], f: fmt, note: 'lượt tải lần đầu từ link trong một app khác, gần như toàn bộ là Threads' },
+  { id: 'tap', label: 'Bấm link', kind: 'col', vals: V.s[IDX('tap')], f: fmt, note: 'lượt bấm link, đo đủ từ 30/11' },
+  { id: 'ref', label: 'Tải qua link', kind: 'col', vals: V.ref, f: fmt, note: 'lượt tải lần đầu từ link trong một app khác, gần như toàn bộ là Threads' },
   { id: 'new', label: 'Người mới mở app', kind: 'col', vals: V.s[IDX('new')], f: fmt, note: 'người mở app lần đầu' },
   { id: 'views', label: 'Lượt xem bài', kind: 'col', vals: V.s[IDX('views')], f: fmt, note: 'lượt xem các bài đăng trong kỳ' },
   { id: 'r2', label: 'Xem link', kind: 'col', vals: V.s[IDX('r2')], f: fmt, note: 'lượt xem bình luận có link' },
@@ -449,7 +452,7 @@ const BODY = `<div class="gr">${DEFS}
     <section class="card chain">
       <div class="sec-head"><h2 id="chain-title">Chuỗi của tuần</h2><span class="weak-chip" id="weak-chip"></span></div>
       <div class="flow" id="flow"><div class="ftip" id="ftip"></div></div>
-      <div class="flow-foot"><span class="k"><i></i> <span id="prev-lbl">mức tuần trước</span></span><span>Cột theo thang log. Vòng tròn là phần trăm đi tiếp. Bấm vòng tròn để xem qua các kỳ.</span><span>Threads không đếm lượt bấm link. Số App Store trễ 2 ngày. Buổi tập đo từ 26/10.</span><span class="fresh" id="fresh"></span></div>
+      <div class="flow-foot"><span class="k"><i></i> <span id="prev-lbl">mức tuần trước</span></span><span>Cột theo thang log. Vòng tròn là phần trăm đi tiếp. Bấm vòng tròn để xem qua các kỳ.</span><span>Bấm link đo từ 30/11. Số App Store trễ 2 ngày. Buổi tập đo từ 26/10.</span><span class="fresh" id="fresh"></span></div>
     </section>
     <section class="card trend" id="trend-card">
       <div class="sec-head"><h2>Theo thời gian</h2><p>Bấm một ghim để so trước và sau</p></div>
@@ -474,8 +477,8 @@ export async function renderGrowth(main) {
   main.innerHTML = BODY;
   ROOT = main;
   TODAY = vnDate();
-  const [a, g] = await Promise.all([loadAnalytics(), loadGrowth().catch(() => [])]);
-  RAW = { a, g };
+  const [a, g, t] = await Promise.all([loadAnalytics(), loadGrowth().catch(() => []), loadTapDays()]);
+  RAW = { a, g, t };
   ROOT.querySelectorAll('.seg button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   el('wk-prev').onclick = () => { if (cur > 0) go(-1); };
   el('wk-next').onclick = () => { if (cur < V.n - 1) go(1); };

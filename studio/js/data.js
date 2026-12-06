@@ -175,6 +175,11 @@ export async function loadAnalytics() {
   });
 }
 
+// Tăng trưởng's link taps, one row per Vietnam day (migration link_tap_days, 2026-12-05); null before the migration.
+export function loadTapDays() {
+  return cached('tapDays', 60000, () => supabase.rpc('link_tap_days').then(({ data, error }) => (error ? null : data ?? []), () => null));
+}
+
 // Tăng trưởng's app numbers from PostHog, one row per period and metric (migration link_and_growth, 2026-11-09).
 export function loadGrowth() {
   return cached('growth', 5 * 60000, async () => allRows(() => supabase.from('growth_metrics').select('kind,start,metric,value,updated_at').order('start')));
