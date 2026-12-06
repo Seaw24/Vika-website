@@ -49,6 +49,13 @@ function latestReadings(observations, now) {
 // reading run saves the post and her first two replies with every read, so a post never read has no answer (null).
 const APP_LINK = /apps\.apple\.com\/\S*id6768359920|[?&]ct=[a-z0-9_]+/i;
 export const hasAppLink = (v) => (v ? APP_LINK.test([v.op, v.r1, v.r2].filter(Boolean).join('\n')) : null);
+// A link that lost its code (Nam, 2026-12-06): a reply reposted by hand ended at "vikavn.app/tai?ct", so no tap and
+// no download counted for the post. Cut means her text has an app link and none of them carries a whole code.
+const APP_URL = /(?:apps\.apple\.com\/\S*id6768359920|vikavn\.app\/tai)\S*/gi;
+export const hasCutLink = (v) => {
+  const found = v ? [v.op, v.r1, v.r2].filter(Boolean).join('\n').match(APP_URL) ?? [] : [];
+  return found.length > 0 && !found.some((url) => /[?&]ct=[a-z0-9_]{3,40}/i.test(url));
+};
 // The counted link (Nam, 2026-11-24): a post whose posted text carries vikavn.app/tai counts every tap.
 const TAP_LINK = /vikavn\.app\/tai\?ct=/i;
 const hasTapLink = (v) => Boolean(v && TAP_LINK.test([v.op, v.r1, v.r2].filter(Boolean).join('\n')));
@@ -94,7 +101,7 @@ export function postRows({ team, posts = [], observations = [], versions = [], c
         reposts: o?.reposts ?? null, quotes: o?.quotes ?? null, themes: (o?.reply_themes ?? []).filter((t) => t.kind !== 'seller'),
         op: v?.op || card?.op || '', r1: v?.r1 ?? card?.r1 ?? '', r2: v?.r2 ?? '', r2Views: linkViews.get(p.id)?.r2_views ?? null,
         taps: p.ct && (tapsOf.has(p.ct) || hasTapLink(v)) ? Number(tapsOf.get(p.ct)?.taps ?? 0) : null,
-        dl: p.ct ? storeOf.get(p.ct)?.installs ?? null : null, dlUnder5: underFive(p), card, edited: edited.has(p.assignment_id), link: hasAppLink(v),
+        dl: p.ct ? storeOf.get(p.ct)?.installs ?? null : null, dlUnder5: underFive(p), card, edited: edited.has(p.assignment_id), link: hasAppLink(v), cutLink: hasCutLink(v),
         linkPlace: place.get(p.id)?.link_place ?? null,
         // Her own post: on a creative account, or with no card. The read stores a post made with a Tạo link cho bài mới
         // link as match_method 'ct' with no card, and one it could not place as 'creative'; both are hers, not a card's.

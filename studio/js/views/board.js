@@ -3,17 +3,17 @@
 // crowns, the leaderboard by XP and everyone's posts in Threads' layout) and Nội dung. Each member's days against her
 // plan, the old Hoạt động tab, sits in Kho bài since 2026-11-04 (Nam): mountTeamWeek draws it under her hero, for every
 // member. Charts answer a tap or a hover in a line under them, never in a box over them. The rules live in lib/board.js.
-import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool, loadTeamScheduled } from '../data.js?v=20261201f';
-import { scheduleBook, coverage, byDay } from '../lib/scheduled.js?v=20261201f';
-import { vnClock, countdown, isSending, errorText } from '../lib/schedule.js?v=20261201f';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261201f';
+import { loadAnalytics, loadTeamActivity, isManager, loadTargets, loadCreativeLinks, loadPool, loadTeamScheduled } from '../data.js?v=20261206a';
+import { scheduleBook, coverage, byDay } from '../lib/scheduled.js?v=20261206a';
+import { vnClock, countdown, isSending, errorText } from '../lib/schedule.js?v=20261206a';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261206a';
 import { postRows, profiles, crowns, teamWeek, teamAllTime, dailySeries, calendar, makeQuests, pendingWork, periodSeries,
-  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261201f';
-import { esc, icon, faceInner, toast } from '../ui.js?v=20261201f';
-import { FOCUS_KEY } from './targets.js?v=20261201f';
-import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261201f';
-import { setPillar } from '../data.js?v=20261201f';
-import { POOL_PILLAR_KEY } from './today.js?v=20261201f';
+  viewBands, chain, periodOf, prevPeriod, nextPeriod, periodDays, questsOf, ofKind, facts, XP, HIT, MEGA, BEAT } from '../lib/board.js?v=20261206a';
+import { esc, icon, faceInner, toast } from '../ui.js?v=20261206a';
+import { FOCUS_KEY } from './targets.js?v=20261206a';
+import { PILLARS, NONE, PLAN, MIN_READ, HIT_VIEWS, pillarMeta, pillarOf, ofPillar, pillarTable, pillarInsights, bestPillar, squarify, mixByWeek, supply, memberMix, poolByPillar, groupStats, pillarTag, pickPillar, METRICS, metricOf, replyVoices, SORT_COLS, cleanSorts, sortPillars } from '../lib/pillars.js?v=20261206a';
+import { setPillar } from '../data.js?v=20261206a';
+import { POOL_PILLAR_KEY } from './today.js?v=20261206a';
 
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 const whole = new Intl.NumberFormat('vi-VN');
@@ -275,6 +275,7 @@ function tierTag(r) {
 function linkFlag(r, tag = 'span') {
   // Since migration link_place (2026-11-21) the reading names where the link sits; a link in a separate comment
   // reaches about 20 times fewer viewers than one in the thread's last part.
+  if (r.cutLink) return `<${tag} class="tp-link no" title="Link tải app bị mất mã sau ?ct, nên không đếm được lượt bấm và lượt tải">${icon('link')}Link thiếu mã</${tag}>`;
   if (r.linkPlace === 'separate') return `<${tag} class="tp-link no" title="Link nằm ở bình luận riêng, ngoài thread. Để link ở phần cuối thread (như 3/3) thì người xem thấy nhiều hơn khoảng 20 lần.">${icon('link')}Link ngoài thread</${tag}>`;
   if (r.linkPlace === 'missing') return `<${tag} class="tp-link no" title="Lần đọc không thấy link tải app">${icon('link')}Không link</${tag}>`;
   if (r.linkPlace === 'in_thread') return `<${tag} class="tp-link ok" title="Link tải app nằm trong thread">${icon('link')}Có link</${tag}>`;
