@@ -1,7 +1,7 @@
 // The team's scheduled Threads posts, for the team week and each profile (Nam, 2026-12-01: everyone checks at a glance
 // whether a member has scheduled enough, and what). Every member can read every schedule (migration threads_posting).
-import { liveSchedules, vnDay, isWaiting } from './schedule.js?v=20261206b';
-import { addDays } from './week.js?v=20261206b';
+import { liveSchedules, vnDay, isWaiting } from './schedule.js?v=20261206c';
+import { addDays } from './week.js?v=20261206c';
 
 const at = (r) => Date.parse(r.publish_at);
 const EMPTY = Object.freeze({ waiting: Object.freeze([]), failed: Object.freeze([]) });

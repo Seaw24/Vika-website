@@ -87,6 +87,7 @@
   </main>
   <footer><a href="/">vikavn.app</a> · <a href="/privacy.html">Quyền riêng tư</a></footer>
   <script>
+    // A visit with no code (a link that lost its tag) counts as 'nocode' (Nam, 2026-12-05).
     // Counts one tap for the link code (vika-studio migration 20261124120000_link_taps), then opens the App Store
     // with the same code. Inside Threads, Instagram, Facebook, Zalo or TikTok on an iPhone, an https App Store link
     // loads Apple's web page in the app's own browser. The itms-apps form asks iOS to open the App Store app
@@ -137,7 +138,7 @@
       window.addEventListener('pageshow', function (e) { if (e.persisted) say('Miễn phí trên iPhone', false); });
 
       if (ios) say('Đang mở App Store…', true);
-      if (ct) {
+      {
         try {
           var visitor = null;
           try {
@@ -150,12 +151,10 @@
           fetch('https://hhxlflvnotuedclthpfw.supabase.co/rest/v1/rpc/link_tap', {
             method: 'POST', keepalive: true,
             headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_JcwHTP8hj-D7Cre6UxEG5Q_hLOuDwe_' },
-            body: JSON.stringify({ p_ct: ct, p_visitor: visitor, p_in_app: inAppName })
+            body: JSON.stringify({ p_ct: ct || 'nocode', p_visitor: visitor, p_in_app: inAppName })
           }).then(go, go);
         } catch (e) { go(); }
         setTimeout(go, 700);
-      } else {
-        go();
       }
     })();
   </script>

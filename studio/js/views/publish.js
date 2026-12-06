@@ -1,7 +1,7 @@
 // Đăng thẳng và hẹn giờ (Nam, 2026-11-30): the panel at the top of a card, its states, and the two sheets that
 // confirm. The card page (views/card.js) owns the data and the actions; this file draws them.
-import { esc, icon, firstLine } from '../ui.js?v=20261206b';
-import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261206b';
+import { esc, icon, firstLine } from '../ui.js?v=20261206c';
+import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261206c';
 
 const stepsHtml = (row, sending) => {
   const list = parts(row);

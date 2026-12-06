@@ -7,10 +7,10 @@
 // The chain (Nam, 2026-11-10: "fix it or eliminate it") holds only steps a rate can join. App Store page views left
 // it: a link tap opens the App Store app, which Apple almost never counts as a page view, while the page views it
 // counts come from every source. Since 2026-12-05 (Nam) the step after Xem link is Bấm link,
-// the taps on the counted link vikavn.app/tai by Vietnam day (link_tap_days), whole from the week of 30/11. Bấm link →
+// the people on vikavn.app/tai by the Vietnam day of their first visit (link_tap_days), whole from the week of 30/11. Bấm link →
 // Mở app shows no rate and no dial: the two count different things. Apple's downloads from a link stay in the trend.
-import { loadAnalytics, loadGrowth, loadTapDays } from '../data.js?v=20261206b';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261206b';
+import { loadAnalytics, loadGrowth, loadTapDays } from '../data.js?v=20261206c';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261206c';
 
 const LIVE = '2026-08-03';
 // Each step and the first period it was measured in whole. A rate shows only when both its steps were measured for the
@@ -272,7 +272,7 @@ function renderFlow() {
 const METRICS = () => [
   { id: 'done', label: 'Người tập', kind: 'col', vals: V.tr, f: fmt, note: 'người xong ít nhất 1 buổi' },
   { id: 'dl', label: 'Lượt tải', kind: 'col', vals: V.dl, f: fmt, note: 'lượt tải lần đầu trên App Store, mọi nguồn' },
-  { id: 'tap', label: 'Bấm link', kind: 'col', vals: V.s[IDX('tap')], f: fmt, note: 'lượt bấm link, đo đủ từ 30/11' },
+  { id: 'tap', label: 'Bấm link', kind: 'col', vals: V.s[IDX('tap')], f: fmt, note: 'người vào trang link, mỗi trình duyệt tính 1 lần ở lần đầu, đo đủ từ 30/11' },
   { id: 'ref', label: 'Tải qua link', kind: 'col', vals: V.ref, f: fmt, note: 'lượt tải lần đầu từ link trong một app khác, gần như toàn bộ là Threads' },
   { id: 'new', label: 'Người mới mở app', kind: 'col', vals: V.s[IDX('new')], f: fmt, note: 'người mở app lần đầu' },
   { id: 'views', label: 'Lượt xem bài', kind: 'col', vals: V.s[IDX('views')], f: fmt, note: 'lượt xem các bài đăng trong kỳ' },
@@ -452,7 +452,7 @@ const BODY = `<div class="gr">${DEFS}
     <section class="card chain">
       <div class="sec-head"><h2 id="chain-title">Chuỗi của tuần</h2><span class="weak-chip" id="weak-chip"></span></div>
       <div class="flow" id="flow"><div class="ftip" id="ftip"></div></div>
-      <div class="flow-foot"><span class="k"><i></i> <span id="prev-lbl">mức tuần trước</span></span><span>Cột theo thang log. Vòng tròn là phần trăm đi tiếp. Bấm vòng tròn để xem qua các kỳ.</span><span>Bấm link đo từ 30/11. Số App Store trễ 2 ngày. Buổi tập đo từ 26/10.</span><span class="fresh" id="fresh"></span></div>
+      <div class="flow-foot"><span class="k"><i></i> <span id="prev-lbl">mức tuần trước</span></span><span>Cột theo thang log. Vòng tròn là phần trăm đi tiếp. Bấm vòng tròn để xem qua các kỳ.</span><span>Bấm link là số người vào trang link, đo từ 30/11. Số App Store trễ 2 ngày. Buổi tập đo từ 26/10.</span><span class="fresh" id="fresh"></span></div>
     </section>
     <section class="card trend" id="trend-card">
       <div class="sec-head"><h2>Theo thời gian</h2><p>Bấm một ghim để so trước và sau</p></div>
