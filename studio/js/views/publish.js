@@ -1,7 +1,7 @@
 // Đăng thẳng và hẹn giờ (Nam, 2026-11-30): the panel at the top of a card, its states, and the two sheets that
 // confirm. The card page (views/card.js) owns the data and the actions; this file draws them.
-import { esc, icon, firstLine } from '../ui.js?v=20261206c';
-import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261206c';
+import { esc, icon, firstLine } from '../ui.js?v=20261208a';
+import { vnClock, vnDay, dayName, dateLine, whenLine, countdown, presets, checkWhen, errorText, isSending, parts, dayChoices, HOURS, MINUTES } from '../lib/schedule.js?v=20261208a';
 
 const stepsHtml = (row, sending) => {
   const list = parts(row);
@@ -18,8 +18,7 @@ export function scheduleHtml(row, handle, { dirty = false } = {}) {
   if (row.state === 'posted') {
     const at = row.posted_at ?? row.publish_at;
     return shell('is-posted', `<div class="sch-top">${badge('ok', 'Đã đăng')}</div>${timeBlock(at)}${who}${stepsHtml(row, false)}
-      ${row.permalink ? `<div class="sch-acts"><a class="btn btn-gold sm" href="${esc(row.permalink)}" target="_blank" rel="noopener noreferrer">Xem trên Threads${icon('out')}</a></div>` : ''}
-      <p class="sch-note">Nhớ mở Threads và ghim bình luận 2.</p>`);
+      ${row.permalink ? `<div class="sch-acts"><a class="btn btn-gold sm" href="${esc(row.permalink)}" target="_blank" rel="noopener noreferrer">Xem trên Threads${icon('out')}</a></div>` : ''}`);
   }
   if (row.state === 'failed') {
     const some = Boolean(row.op_id);
@@ -48,7 +47,7 @@ export function readyHtml(handle, pick, { held = true, suggest } = {}) {
     <p class="sch-why">${esc(suggest.why)} · ${esc(dateLine(suggest.iso))}, giờ Việt Nam</p>
     <div class="sch-acts main"><button type="button" class="btn btn-ghost" data-sch="new">${icon('clock')}Giờ khác</button>
       <button type="button" class="btn btn-ghost" data-sch="now-new">${icon('send')}Đăng ngay</button></div>
-    <p class="sch-note">Studio đăng bài và 2 bình luận. Bạn chỉ cần ghim bình luận 2.</p>
+    <p class="sch-note">Studio đăng bài và 2 bình luận thành một thread. Bạn không cần ghim.</p>
     <div class="sch-foot"><button type="button" class="sch-link" data-posted>Tôi đã đăng tay</button>${held ? '<button type="button" class="sch-link" data-release>Bỏ giữ bài này</button>' : ''}</div>`);
 }
 

@@ -1,5 +1,5 @@
-import { signIn, signOut } from '../data.js?v=20261206c';
-import { esc } from '../ui.js?v=20261206c';
+import { signIn, signOut } from '../data.js?v=20261208a';
+import { esc } from '../ui.js?v=20261208a';
 
 const stage = (inner) => `<div class="gate-wrap"><section class="stage gate-stage">
   <div><img class="mark" src="img/wordmark-gold.png" width="486" height="164" alt="Vika">

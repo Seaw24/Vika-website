@@ -9,8 +9,8 @@
 // counts come from every source. Since 2026-12-05 (Nam) the step after Xem link is Bấm link,
 // the people on vikavn.app/tai by the Vietnam day of their first visit (link_tap_days), whole from the week of 30/11. Bấm link →
 // Mở app shows no rate and no dial: the two count different things. Apple's downloads from a link stay in the trend.
-import { loadAnalytics, loadGrowth, loadTapDays } from '../data.js?v=20261206c';
-import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261206c';
+import { loadAnalytics, loadGrowth, loadTapDays } from '../data.js?v=20261208a';
+import { vnDate, mondayOf, addDays } from '../lib/week.js?v=20261208a';
 
 const LIVE = '2026-08-03';
 // Each step and the first period it was measured in whole. A rate shows only when both its steps were measured for the
