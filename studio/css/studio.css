@@ -285,7 +285,9 @@ details[open] > summary .plus::after{transform:translate(-50%,-50%) rotate(90deg
 .tile h3{font-size:24px;letter-spacing:-.03em;line-height:1.15}
 .tile .foot{margin-top:auto;padding-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .minted{margin-top:14px;padding:16px;border-radius:18px;background:rgba(251,247,238,.75)}
-.minted .plain{font-size:15px;line-height:1.55;margin-bottom:12px}
+.minted textarea{display:block;width:100%;margin-top:8px;padding:12px 14px;border:1px solid var(--line-2);border-radius:var(--field-r);background:var(--raised);font-size:16px;line-height:1.55;resize:none;overflow:hidden}
+.minted textarea:focus{outline:none;border-color:var(--gold-text);box-shadow:0 0 0 4px var(--gold-wash)}
+.minted .warn{margin-top:10px}
 .hint{display:flex;align-items:center;gap:14px;justify-content:space-between;margin-top:18px;padding:14px 18px;border-radius:18px;border:1px dashed var(--line-2);font-size:13.5px;color:var(--muted)}
 .hint b{color:var(--ink);font-weight:500}
 

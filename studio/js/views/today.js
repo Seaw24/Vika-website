@@ -1,18 +1,18 @@
-import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261215a';
-import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261215a';
-import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261215a';
-import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261215a';
-import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261215a';
+import { loadMyCards, loadCardHolders, loadCardPosts, loadEvents, loadQuestions, loadLatestObservations, recordEvent, loadMyFeedback, loadCardsBrief, loadPoolPage, takeCard, releaseCard, setPillar, loadScheduled } from '../data.js?v=20261215b';
+import { liveSchedules, upcoming, isWaiting, isSending, vnClock, dayName, dateLine, countdown, errorText } from '../lib/schedule.js?v=20261215b';
+import { PILLARS, pillarMeta, pillarTag, pickPillar } from '../lib/pillars.js?v=20261215b';
+import { vnDate, mondayOf, postingState, remaining, postedDay, skippedIds, heldIds, deadIds, nextRead } from '../lib/week.js?v=20261215b';
+import { pendingCards, doneChats, LIST_DAYS } from '../lib/chat.js?v=20261215b';
 import { PART_LABEL } from '../lib/edits.js';
-import { appLink, buildCt, fillTemplate, mintCreativeCode } from '../lib/ct.js?v=20261215a';
-import { connectGate } from './connect-gate.js?v=20261215a';
-import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261215a';
-import { esc, copyText, toast, icon, cardTags, firstLine } from '../ui.js?v=20261215a';
+import { appLink, buildCt, fillTemplate, mintCreativeCode } from '../lib/ct.js?v=20261215b';
+import { connectGate } from './connect-gate.js?v=20261215b';
+import { FEED_CHUNK, FEED_FILTERS, HOLD_LIMIT, shortCount, takeMessage } from '../lib/feed.js?v=20261215b';
+import { esc, copyText, toast, icon, cardTags, firstLine, autoGrow } from '../ui.js?v=20261215b';
 import { settingsFor, isActive, memberR2, postAccounts, linkCode } from './shared.js';
-import { openChat } from './chat.js?v=20261215a';
-import { talkHtml, wireTalk, threads } from './talk.js?v=20261215a';
+import { openChat } from './chat.js?v=20261215b';
+import { talkHtml, wireTalk, threads } from './talk.js?v=20261215b';
 // Insights (2026-11-07): a composer bar under the hero, so a member writes the idea the moment it comes.
-import { inlineHtml, wireInline } from './intuitions.js?v=20261215a';
+import { inlineHtml, wireInline } from './intuitions.js?v=20261215b';
 
 const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const VN = 'Asia/Ho_Chi_Minh';
@@ -131,17 +131,21 @@ function creativeBody(ctx, creative, s) {
 async function mint(root, s) {
   const code = mintCreativeCode();
   const ct = buildCt(s.account_code, code);
-  const text = fillTemplate(s.r2_template, appLink(ct));
+  const link = appLink(ct);
   await recordEvent({ type: 'creative_link', account_id: s.account.id, payload: { ct, code, settings_at: s.created_at } });
-  root.querySelector('#minted').innerHTML = `<div class="minted"><p class="eyebrow">Bình luận 2 · link mới</p><p class="plain">${esc(text)}</p>
-    <button class="btn btn-ink sm" id="copy-creative">${icon('copy')}Sao chép</button></div>`;
-  root.querySelector('#copy-creative').onclick = async (e) => {
-    const button = e.currentTarget;
-    if (await copyText(text)) {
-      button.innerHTML = `${icon('check')}Đã sao chép`;
-      toast('Đã sao chép. Dán vào Threads nhé.');
-    }
-  };
+  // Her own post needs its own words (Nam, 2026-12-15): she edits Bình luận 2 here, or copies the link alone.
+  const box = root.querySelector('#minted');
+  box.innerHTML = `<div class="minted"><label class="eyebrow" for="creative-text">Bình luận 2 · sửa được</label>
+    <textarea id="creative-text" rows="1" spellcheck="false">${esc(fillTemplate(s.r2_template, link))}</textarea>
+    <p class="warn" data-warn hidden>${icon('info')}Link bị thiếu hoặc đã đổi, nên bài này sẽ không đếm được lượt cài. Bấm Chỉ sao chép link để lấy lại.</p>
+    <div class="row-actions"><button type="button" class="btn btn-ink sm" id="copy-creative">${icon('copy')}Sao chép cả bình luận</button>
+      <button type="button" class="btn btn-line sm" id="copy-link">${icon('link')}Chỉ sao chép link</button></div></div>`;
+  const area = box.querySelector('textarea');
+  autoGrow(area);
+  area.addEventListener('input', () => { box.querySelector('[data-warn]').hidden = area.value.split(link).slice(1).some((rest) => !/^\w/.test(rest)); });
+  const copy = async (text) => toast(await copyText(text) ? 'Đã sao chép. Dán vào Threads nhé.' : 'Chưa sao chép được. Hãy chọn chữ và sao chép.');
+  box.querySelector('#copy-creative').onclick = () => copy(area.value);
+  box.querySelector('#copy-link').onclick = () => copy(link);
 }
 
 /* ---------- Kể lý do sửa: cards she changed and has not explained (docs/plans/2026-10-12-feedback-chat-v2.md) ---------- */
@@ -717,7 +721,7 @@ const teamSkeleton = `<div class="bv-quests kb-team-sk" aria-hidden="true"><span
 async function paintTeam(main, ctx) {
   const host = main.querySelector('#team-week');
   try {
-    const { mountTeamWeek } = await import('./board.js?v=20261215a');
+    const { mountTeamWeek } = await import('./board.js?v=20261215b');
     if (!host.isConnected) return;
     const { day } = await mountTeamWeek(host, ctx, { still: Boolean(teamCache.html) });
     // Her day fills the hero's slot; refreshTop draws the hero again from this copy.
