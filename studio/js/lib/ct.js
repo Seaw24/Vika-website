@@ -26,10 +26,15 @@ export function buildCt(accountCode, cardCode) {
 // The counted link (Nam, 2026-11-24): vikavn.app/tai counts the tap, then opens the App Store with the same code.
 // Every account gets it since 2026-11-28 (Nam: "Yes, all accounts"). Posts made before keep the App Store link;
 // every reader of posted text finds either form by its "ct=".
-export const TAP_LINK_BASE = 'vikavn.app/tai?ct=';
+// The https:// stays (Nam, 2026-12-15): the Threads phone app left a pasted link with no scheme as plain text, with no
+// picture card.
+export const TAP_LINK_BASE = 'https://vikavn.app/tai?ct=';
 export const appLink = (ct) => TAP_LINK_BASE + ct;
 export const hasLinkSlot = (template) => String(template ?? '').includes('{link}');
-export const fillTemplate = (template, link) => String(template ?? '').split('{link}').join(link);
+// A template that already types https:// before {link} does not get it twice.
+export const fillTemplate = (template, link) => String(template ?? '').replace(/(?:https?:\/\/)?\{link\}/gi, () => link);
+// A draft saved before 2026-12-15 holds the link with no scheme.
+export const withHttps = (text) => String(text ?? '').replace(/(?:https?:\/\/)?(vikavn\.app\/tai\?ct=)/gi, 'https://$1');
 // Bình luận 2 (Nam, 2026-11-29: "the dynamic one for R2"): the card's own R2 from the writer, with the counted link
 // alone on its last line. A card with no R2 of its own keeps the account's saved template.
 export const replyText = (cardR2, template, link) =>
