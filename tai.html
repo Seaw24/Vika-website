@@ -32,7 +32,7 @@
     @font-face { font-family: Vika; src: url("/assets/home/fonts/BeVietnamPro-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
     @font-face { font-family: Vika; src: url("/assets/home/fonts/BeVietnamPro-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
     @font-face { font-family: Vika; src: url("/assets/home/fonts/BeVietnamPro-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
-    :root { --paper: #f4eee2; --raised: #fbf7ee; --ink: #1f1812; --soft: #5a4a3a; --gold: #e5b33a; --gold-deep: #b7831e; --gold-text: #7f5e10; --chip: #f8edd5; }
+    :root { --paper: #f4eee2; --raised: #fbf7ee; --ink: #1f1812; --soft: #5a4a3a; --gold: #e5b33a; --gold-deep: #b7831e; }
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; }
     html { background: var(--paper); }
@@ -59,9 +59,6 @@
     .cta:active { transform: scale(.97); }
     .cta svg { width: 20px; height: 20px; flex: none; }
     .alt { margin-top: 12px; color: var(--soft); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-    .facts { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-    .facts li { padding: 6px 12px; border-radius: 9px; background: var(--chip); border: 1px solid rgba(183,131,30,.28);
-      color: var(--gold-text); font-size: 13px; font-weight: 700; }
     .shot { display: block; width: 78%; max-width: 290px; height: auto; margin-top: 28px;
       filter: drop-shadow(0 18px 26px rgba(31,24,18,.24)); }
     footer { margin-top: auto; padding-top: 22px; color: var(--soft); font-size: 12px; }
@@ -82,11 +79,6 @@
       <span>Tải trên App Store</span>
     </a>
     <a class="alt" id="alt" href="https://apps.apple.com/app/id6768359920?pt=128883254" hidden>Không mở được? Xem trang App Store</a>
-    <ul class="facts">
-      <li>Camera đếm rep</li>
-      <li>Chỉnh form bằng tiếng Việt</li>
-      <li>Hình ảnh xử lý ngay trên máy</li>
-    </ul>
     <img class="shot" src="/tai-phone.webp" width="720" height="1370" alt="Vika đếm rep và nhắc form khi tập tại nhà">
   </main>
   <footer><a href="/">vikavn.app</a> · <a href="/privacy.html">Quyền riêng tư</a></footer>
